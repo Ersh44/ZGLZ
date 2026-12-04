@@ -11,3 +11,5 @@
 local.properties
 *.apk
 .kotlin/
+.pipeline/
+.pipeline.lifecycle-lock

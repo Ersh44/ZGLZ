@@ -34,13 +34,17 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -83,6 +87,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -220,10 +225,10 @@ fun LoupeScreen() {
         report = buildCameraReport(p.availableCameraInfos)
     }
 
-    fun zoomBy(factor: Float) {
+    fun setZoom(requested: Float) {
         val c = camera ?: return
-        val target = (zoom * factor).coerceIn(minZoom, maxZoom)
-        c.cameraControl.setZoomRatio(target)
+        val target = requested.coerceIn(minZoom, maxZoom)
+        if (target != zoom) c.cameraControl.setZoomRatio(target)
     }
 
     fun focusAt(offset: Offset) {
@@ -309,7 +314,7 @@ fun LoupeScreen() {
                     }
                     .pointerInput(Unit) {
                         detectTransformGestures { _, _, gestureZoom, _ ->
-                            zoomBy(gestureZoom)
+                            setZoom(zoom * gestureZoom)
                         }
                     },
                 update = { pv ->
@@ -335,13 +340,8 @@ fun LoupeScreen() {
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val scaleTop = maxHeight * 0.45f
             Text(
                 text = if (frozen == null) {
                     String.format(Locale.US, "%.1f×", zoom) +
@@ -349,104 +349,138 @@ fun LoupeScreen() {
                 } else {
                     "кадр"
                 },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 color = Color(0xFFB0BEC5),
                 fontSize = 14.sp
             )
-            FilledIconButton(
-                onClick = { showReport = true },
-                modifier = Modifier.size(40.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0x66000000))
-            ) {
-                Icon(Icons.Filled.Info, contentDescription = "Паспорт камеры", tint = Color.White)
-            }
-        }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (frozen == null) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (hasFlash) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxSize().padding(bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Measure the buttons first; the upper panel gets only the remaining height.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val scaleHeight = maxHeight - scaleTop
+                    if (frozen == null && camera != null && maxZoom > minZoom && maxHeight >= 48.dp) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(scaleHeight.coerceAtLeast(48.dp))) {
+                            ZoomScale(
+                                label = "Зум слева",
+                                zoom = zoom,
+                                range = minZoom..maxZoom,
+                                onZoomChange = ::setZoom,
+                                modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight()
+                            )
+                            ZoomScale(
+                                label = "Зум справа",
+                                zoom = zoom,
+                                range = minZoom..maxZoom,
+                                onZoomChange = ::setZoom,
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                            )
+                        }
+                    }
+                }
+                if (frozen == null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (hasFlash) {
+                            ControlButton(
+                                icon = if (torch) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                                label = "свет",
+                                active = torch
+                            ) {
+                                camera?.cameraControl?.enableTorch(!torch)
+                                torch = !torch
+                            }
+                        }
+                        if (cameras.size > 1) {
+                            ControlButton(icon = Icons.Filled.Cameraswitch, label = "камера") {
+                                cameraIndex = (cameraIndex + 1) % cameras.size
+                            }
+                        }
                         ControlButton(
-                            icon = if (torch) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                            label = "свет",
-                            active = torch
+                            icon = Icons.Filled.InvertColors,
+                            label = "инверсия",
+                            active = inverted
+                        ) { inverted = !inverted }
+                        ControlButton(icon = Icons.Filled.Exposure, label = "контраст") {
+                            contrast = when (contrast) {
+                                1f -> 1.5f
+                                1.5f -> 2f
+                                else -> 1f
+                            }
+                        }
+                    }
+                    Spacer(Modifier.size(16.dp))
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        Column(
+                            Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            camera?.cameraControl?.enableTorch(!torch)
-                            torch = !torch
+                            FilledIconButton(
+                                onClick = { freezeFrame() },
+                                modifier = Modifier.size(76.dp),
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = Color(0xFF4DD0E1)
+                                )
+                            ) {
+                                Icon(
+                                    Icons.Filled.PhotoCamera,
+                                    contentDescription = "Заморозить кадр",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
+                            Spacer(Modifier.size(8.dp))
+                            Text("заморозить", color = Color(0xFFB0BEC5), fontSize = 11.sp)
                         }
+                        CameraReportButton(
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                            enabled = report.isNotBlank(),
+                            onClick = { showReport = true }
+                        )
                     }
-                    if (cameras.size > 1) {
-                        ControlButton(icon = Icons.Filled.Cameraswitch, label = "камера") {
-                            cameraIndex = (cameraIndex + 1) % cameras.size
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ControlButton(icon = Icons.Filled.Close, label = "к камере") {
+                            frozen = null
+                            frozenFile = null
                         }
+                        ControlButton(
+                            icon = Icons.Filled.InvertColors,
+                            label = "инверсия",
+                            active = inverted
+                        ) { inverted = !inverted }
+                        ControlButton(icon = Icons.Filled.Exposure, label = "контраст") {
+                            contrast = when (contrast) {
+                                1f -> 1.5f
+                                1.5f -> 2f
+                                else -> 1f
+                            }
+                        }
+                        ControlButton(icon = Icons.Filled.Save, label = "сохранить") { saveFrozen() }
                     }
-                    ControlButton(
-                        icon = Icons.Filled.InvertColors,
-                        label = "инверсия",
-                        active = inverted
-                    ) { inverted = !inverted }
-                    ControlButton(icon = Icons.Filled.Exposure, label = "контраст") {
-                        contrast = when (contrast) {
-                            1f -> 1.5f
-                            1.5f -> 2f
-                            else -> 1f
-                        }
+                    Spacer(Modifier.size(10.dp))
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        Text(
+                            "щипок — увеличить · палец — сдвинуть",
+                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
+                            color = Color(0xFF78909C),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        CameraReportButton(
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                            enabled = report.isNotBlank(),
+                            onClick = { showReport = true }
+                        )
                     }
                 }
-                Spacer(Modifier.size(16.dp))
-                FilledIconButton(
-                    onClick = { freezeFrame() },
-                    modifier = Modifier.size(76.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = Color(0xFF4DD0E1)
-                    )
-                ) {
-                    Icon(
-                        Icons.Filled.PhotoCamera,
-                        contentDescription = "Заморозить кадр",
-                        tint = Color.Black,
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-                Spacer(Modifier.size(8.dp))
-                Text("заморозить", color = Color(0xFFB0BEC5), fontSize = 11.sp)
-            } else {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ControlButton(icon = Icons.Filled.Close, label = "к камере") {
-                        frozen = null
-                        frozenFile = null
-                    }
-                    ControlButton(
-                        icon = Icons.Filled.InvertColors,
-                        label = "инверсия",
-                        active = inverted
-                    ) { inverted = !inverted }
-                    ControlButton(icon = Icons.Filled.Exposure, label = "контраст") {
-                        contrast = when (contrast) {
-                            1f -> 1.5f
-                            1.5f -> 2f
-                            else -> 1f
-                        }
-                    }
-                    ControlButton(icon = Icons.Filled.Save, label = "сохранить") { saveFrozen() }
-                }
-                Spacer(Modifier.size(10.dp))
-                Text(
-                    "щипок — увеличить · палец — сдвинуть",
-                    color = Color(0xFF78909C),
-                    fontSize = 11.sp
-                )
             }
         }
     }
@@ -468,6 +502,21 @@ fun LoupeScreen() {
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun CameraReportButton(modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    FilledIconButton(
+        onClick = onClick,
+        modifier = modifier.size(48.dp),
+        enabled = enabled,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = Color(0x66000000),
+            contentColor = Color.White
+        )
+    ) {
+        Icon(Icons.Filled.Info, contentDescription = "Паспорт камеры")
     }
 }
 
