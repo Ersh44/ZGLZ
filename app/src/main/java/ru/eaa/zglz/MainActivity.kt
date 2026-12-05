@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
 import android.graphics.RenderEffect
+import android.media.ExifInterface
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
 import android.os.Bundle
@@ -56,6 +58,8 @@ import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InvertColors
+import androidx.compose.material.icons.automirrored.filled.RotateLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
@@ -76,6 +80,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -171,6 +176,7 @@ fun LoupeScreen() {
 
     var frozen by remember { mutableStateOf<Bitmap?>(null) }
     var frozenFile by remember { mutableStateOf<File?>(null) }
+    var quarterTurns by remember { mutableStateOf(0) }
     var inverted by remember { mutableStateOf(false) }
     var contrast by remember { mutableStateOf(1f) }
     var report by remember { mutableStateOf("") }
@@ -255,6 +261,7 @@ fun LoupeScreen() {
                     if (bitmap != null) {
                         frozen = bitmap
                         frozenFile = file
+                        quarterTurns = 0
                     } else {
                         toast("Не удалось прочитать кадр")
                     }
@@ -336,6 +343,7 @@ fun LoupeScreen() {
                 bitmap = frozen!!,
                 inverted = inverted,
                 contrast = contrast,
+                rotationQuarterTurns = quarterTurns,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -447,9 +455,22 @@ fun LoupeScreen() {
                         horizontalArrangement = Arrangement.spacedBy(22.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        ControlButton(icon = Icons.AutoMirrored.Filled.RotateLeft, label = "влево") {
+                            quarterTurns = (quarterTurns + 3) % 4
+                        }
+                        ControlButton(icon = Icons.AutoMirrored.Filled.RotateRight, label = "вправо") {
+                            quarterTurns = (quarterTurns + 1) % 4
+                        }
+                    }
+                    Spacer(Modifier.size(10.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         ControlButton(icon = Icons.Filled.Close, label = "к камере") {
                             frozen = null
                             frozenFile = null
+                            quarterTurns = 0
                         }
                         ControlButton(
                             icon = Icons.Filled.InvertColors,
@@ -525,33 +546,45 @@ private fun FrozenImage(
     bitmap: Bitmap,
     inverted: Boolean,
     contrast: Float,
+    rotationQuarterTurns: Int,
     modifier: Modifier = Modifier
 ) {
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    Image(
-        bitmap = bitmap.asImageBitmap(),
-        contentDescription = null,
-        contentScale = ContentScale.Fit,
-        colorFilter = if (inverted || contrast != 1f) {
-            ColorFilter.colorMatrix(ComposeColorMatrix(colorMatrixValues(inverted, contrast)))
-        } else {
-            null
-        },
-        modifier = modifier
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, gestureZoom, _ ->
-                    scale = (scale * gestureZoom).coerceIn(1f, 8f)
-                    offset += pan
+    LaunchedEffect(rotationQuarterTurns) { offset = Offset.Zero }
+    BoxWithConstraints(modifier) {
+        // Для поворота на 90°/270° кадр меряется с переставленными сторонами,
+        // иначе он обрезался бы по ширине экрана.
+        val turned = rotationQuarterTurns % 2 != 0
+        val frameWidth = if (turned) maxHeight else maxWidth
+        val frameHeight = if (turned) maxWidth else maxHeight
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            colorFilter = if (inverted || contrast != 1f) {
+                ColorFilter.colorMatrix(ComposeColorMatrix(colorMatrixValues(inverted, contrast)))
+            } else {
+                null
+            },
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(width = frameWidth, height = frameHeight)
+                .graphicsLayer(
+                    scaleX = scale,
+                    scaleY = scale,
+                    translationX = offset.x,
+                    translationY = offset.y
+                )
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, gestureZoom, _ ->
+                        scale = (scale * gestureZoom).coerceIn(1f, 8f)
+                        offset += pan
+                    }
                 }
-            }
-            .graphicsLayer(
-                scaleX = scale,
-                scaleY = scale,
-                translationX = offset.x,
-                translationY = offset.y
-            )
-    )
+                .rotate(90f * rotationQuarterTurns)
+        )
+    }
 }
 
 @Composable
@@ -623,7 +656,41 @@ private fun decodeSampled(file: File, maxSide: Int = 3200): Bitmap? {
         sample *= 2
     }
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeFile(file.absolutePath, options)
+    val decoded = BitmapFactory.decodeFile(file.absolutePath, options) ?: return null
+    // BitmapFactory не применяет EXIF: без этого портретный кадр показывался боком.
+    val orientation = runCatching {
+        ExifInterface(file.absolutePath).getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL
+        )
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    return applyExifOrientation(decoded, orientation)
+}
+
+private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap = when (orientation) {
+    ExifInterface.ORIENTATION_ROTATE_90 -> bitmap.transformed(90f)
+    ExifInterface.ORIENTATION_ROTATE_180 -> bitmap.transformed(180f)
+    ExifInterface.ORIENTATION_ROTATE_270 -> bitmap.transformed(270f)
+    ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> bitmap.transformed(0f, flipX = true)
+    ExifInterface.ORIENTATION_FLIP_VERTICAL -> bitmap.transformed(0f, flipY = true)
+    ExifInterface.ORIENTATION_TRANSPOSE -> bitmap.transformed(90f, flipX = true)
+    ExifInterface.ORIENTATION_TRANSVERSE -> bitmap.transformed(270f, flipX = true)
+    else -> bitmap
+}
+
+private fun Bitmap.transformed(
+    degrees: Float,
+    flipX: Boolean = false,
+    flipY: Boolean = false
+): Bitmap {
+    val matrix = Matrix().apply {
+        if (degrees != 0f) postRotate(degrees)
+        if (flipX) postScale(-1f, 1f)
+        if (flipY) postScale(1f, -1f)
+    }
+    val result = Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
+    if (result !== this) recycle()
+    return result
 }
 
 private fun colorMatrixValues(inverted: Boolean, contrast: Float): FloatArray {
