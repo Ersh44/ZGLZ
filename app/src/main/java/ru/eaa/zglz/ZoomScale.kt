@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -24,15 +25,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.ln
 import kotlin.math.pow
 
-// Заливка идёт между знаками «+» и «−», не заходя на них.
-private val LabelInset = 32.dp
+// Заливка идёт по всей высоте шкалы; знаки «+»/«−» рисуются поверх с тенью.
+private val LabelInset = 0.dp
 private val ScaleWidth = 41.dp
+private val SignShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.65f),
+    offset = Offset(0f, 1f),
+    blurRadius = 3f
+)
 
 @Composable
 internal fun ZoomScale(
@@ -120,14 +127,16 @@ internal fun ZoomScale(
             modifier = Modifier.align(Alignment.TopCenter),
             color = Color.White.copy(alpha = 0.85f),
             fontSize = 18.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            style = TextStyle(shadow = SignShadow)
         )
         Text(
             text = "−",
             modifier = Modifier.align(Alignment.BottomCenter),
             color = Color.White.copy(alpha = 0.85f),
             fontSize = 18.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            style = TextStyle(shadow = SignShadow)
         )
     }
 }
