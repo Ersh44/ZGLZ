@@ -2,6 +2,7 @@ package ru.eaa.zglz
 
 import android.Manifest
 import android.content.ContentValues
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -9,6 +10,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.RenderEffect
 import android.media.ExifInterface
+import android.net.Uri
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
 import android.os.Bundle
@@ -32,6 +34,11 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -51,18 +58,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.RotateLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Cameraswitch
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Exposure
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InvertColors
-import androidx.compose.material.icons.automirrored.filled.RotateLeft
-import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -77,6 +86,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,9 +98,12 @@ import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -100,9 +113,18 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.max
+import org.json.JSONArray
+
+// Один лёгкий тик примерно на 2% хода зума; на упорах — усиленный отклик.
+private const val ZoomHapticStep = 0.02f
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -124,6 +146,9 @@ fun LoupeScreen() {
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
     val ioExecutor = remember { Executors.newSingleThreadExecutor() }
+    val haptics = LocalHapticFeedback.current
+    // Прогресс зума, на котором последний раз давали отклик; -1 — ещё не было.
+    val hapticProgress = remember { floatArrayOf(-1f) }
 
     DisposableEffect(ioExecutor) {
         onDispose { ioExecutor.shutdown() }
@@ -176,11 +201,21 @@ fun LoupeScreen() {
 
     var frozen by remember { mutableStateOf<Bitmap?>(null) }
     var frozenFile by remember { mutableStateOf<File?>(null) }
-    var quarterTurns by remember { mutableStateOf(0) }
+    var rotationDegrees by remember { mutableStateOf(0f) }
     var inverted by remember { mutableStateOf(false) }
     var contrast by remember { mutableStateOf(1f) }
     var report by remember { mutableStateOf("") }
     var showReport by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    var updateMessage by remember { mutableStateOf<String?>(null) }
+    var updateUrl by remember { mutableStateOf<String?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "?"
+    }
 
     LaunchedEffect(provider) {
         val p = provider ?: return@LaunchedEffect
@@ -217,10 +252,31 @@ fun LoupeScreen() {
 
     DisposableEffect(camera) {
         val c = camera
+        hapticProgress[0] = -1f
         val observer = Observer<ZoomState> { state ->
             zoom = state.zoomRatio
-            minZoom = state.minZoomRatio
-            maxZoom = state.maxZoomRatio.coerceAtMost(20f)
+            val lo = state.minZoomRatio
+            val hi = state.maxZoomRatio.coerceAtMost(20f)
+            minZoom = lo
+            maxZoom = hi
+            if (hi > lo && state.zoomRatio > 0f) {
+                val progress = (ln(state.zoomRatio / lo) / ln(hi / lo)).coerceIn(0f, 1f)
+                val previous = hapticProgress[0]
+                if (previous >= 0f && abs(progress - previous) > 0.0005f) {
+                    val atLimit = progress <= 0.001f || progress >= 0.999f
+                    val wasAtLimit = previous <= 0.001f || previous >= 0.999f
+                    when {
+                        // Дошли до min или max — отклик вдвое сильнее обычного тика.
+                        atLimit && !wasAtLimit ->
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        !atLimit && abs(progress - previous) >= ZoomHapticStep ->
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                }
+                hapticProgress[0] = progress
+            } else {
+                hapticProgress[0] = -1f
+            }
         }
         c?.cameraInfo?.zoomState?.observe(lifecycleOwner, observer)
         onDispose { c?.cameraInfo?.zoomState?.removeObserver(observer) }
@@ -261,7 +317,7 @@ fun LoupeScreen() {
                     if (bitmap != null) {
                         frozen = bitmap
                         frozenFile = file
-                        quarterTurns = 0
+                        rotationDegrees = 0f
                     } else {
                         toast("Не удалось прочитать кадр")
                     }
@@ -300,6 +356,40 @@ fun LoupeScreen() {
             resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
         }.onSuccess { toast("Сохранено в галерею") }
             .onFailure { toast("Ошибка сохранения: ${it.message}") }
+    }
+
+    fun openUrl(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure { toast("Не удалось открыть ссылку") }
+    }
+
+    fun checkForUpdates() {
+        if (checkingUpdate) {
+            toast("Проверка уже идёт")
+            return
+        }
+        checkingUpdate = true
+        toast("Проверяю обновления…")
+        ioExecutor.execute {
+            val result = runCatching { fetchLatestRelease() }
+            mainExecutor.execute {
+                checkingUpdate = false
+                result.onSuccess { (tag, url) ->
+                    val latest = tag.removePrefix("v").trim()
+                    updateUrl = url
+                    updateMessage = if (isNewer(latest, versionName)) {
+                        "Доступна версия $latest. У вас $versionName."
+                    } else {
+                        "У вас последняя версия: $versionName."
+                    }
+                }.onFailure { error ->
+                    updateUrl = null
+                    updateMessage =
+                        "Не удалось проверить обновления: ${error.message ?: "нет связи"}"
+                }
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -343,7 +433,8 @@ fun LoupeScreen() {
                 bitmap = frozen!!,
                 inverted = inverted,
                 contrast = contrast,
-                rotationQuarterTurns = quarterTurns,
+                rotationDegrees = rotationDegrees,
+                onRotationChange = { rotationDegrees = it },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -355,7 +446,8 @@ fun LoupeScreen() {
                     String.format(Locale.US, "%.1f×", zoom) +
                         if (cameras.size > 1) "  ·  ${cameraIndex + 1}/${cameras.size}" else ""
                 } else {
-                    "кадр"
+                    val angle = Math.round(normalizeDegrees(rotationDegrees))
+                    if (angle % 90 == 0) "кадр" else "кадр · $angle°"
                 },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 color = Color(0xFFB0BEC5),
@@ -444,10 +536,13 @@ fun LoupeScreen() {
                             Spacer(Modifier.size(8.dp))
                             Text("заморозить", color = Color(0xFFB0BEC5), fontSize = 11.sp)
                         }
-                        CameraReportButton(
+                        SettingsMenuButton(
                             modifier = Modifier.align(Alignment.CenterEnd),
-                            enabled = report.isNotBlank(),
-                            onClick = { showReport = true }
+                            expanded = showSettings,
+                            onExpandedChange = { showSettings = it },
+                            onPassport = { showReport = true },
+                            onCheckUpdates = { checkForUpdates() },
+                            onAbout = { showAbout = true }
                         )
                     }
                 } else {
@@ -456,10 +551,10 @@ fun LoupeScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ControlButton(icon = Icons.AutoMirrored.Filled.RotateLeft, label = "влево") {
-                            quarterTurns = (quarterTurns + 3) % 4
+                            rotationDegrees = normalizeDegrees(rotationDegrees - 90f)
                         }
                         ControlButton(icon = Icons.AutoMirrored.Filled.RotateRight, label = "вправо") {
-                            quarterTurns = (quarterTurns + 1) % 4
+                            rotationDegrees = normalizeDegrees(rotationDegrees + 90f)
                         }
                     }
                     Spacer(Modifier.size(10.dp))
@@ -467,10 +562,10 @@ fun LoupeScreen() {
                         horizontalArrangement = Arrangement.spacedBy(22.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ControlButton(icon = Icons.Filled.Close, label = "к камере") {
+                        ControlButton(icon = Icons.AutoMirrored.Filled.ArrowBack, label = "к камере") {
                             frozen = null
                             frozenFile = null
-                            quarterTurns = 0
+                            rotationDegrees = 0f
                         }
                         ControlButton(
                             icon = Icons.Filled.InvertColors,
@@ -489,16 +584,19 @@ fun LoupeScreen() {
                     Spacer(Modifier.size(10.dp))
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         Text(
-                            "щипок — увеличить · палец — сдвинуть",
+                            "два пальца — масштаб и поворот · палец — сдвинуть",
                             modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp),
                             color = Color(0xFF78909C),
                             fontSize = 11.sp,
                             textAlign = TextAlign.Center
                         )
-                        CameraReportButton(
+                        SettingsMenuButton(
                             modifier = Modifier.align(Alignment.CenterEnd),
-                            enabled = report.isNotBlank(),
-                            onClick = { showReport = true }
+                            expanded = showSettings,
+                            onExpandedChange = { showSettings = it },
+                            onPassport = { showReport = true },
+                            onCheckUpdates = { checkForUpdates() },
+                            onAbout = { showAbout = true }
                         )
                     }
                 }
@@ -524,20 +622,44 @@ fun LoupeScreen() {
             }
         )
     }
-}
 
-@Composable
-private fun CameraReportButton(modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
-    FilledIconButton(
-        onClick = onClick,
-        modifier = modifier.size(48.dp),
-        enabled = enabled,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = Color(0x66000000),
-            contentColor = Color.White
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text("О программе") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ZGlz — карманная лупа для мелкого текста, этикеток и деталей.")
+                    Text("Версия $versionName", fontSize = 14.sp)
+                    Text("github.com/Ersh44/ZGLZ", color = Color(0xFF4DD0E1), fontSize = 14.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) { Text("Закрыть") }
+            },
+            dismissButton = {
+                TextButton(onClick = { openUrl("https://github.com/Ersh44/ZGLZ") }) {
+                    Text("GitHub")
+                }
+            }
         )
-    ) {
-        Icon(Icons.Filled.Info, contentDescription = "Паспорт камеры")
+    }
+
+    updateMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { updateMessage = null },
+            title = { Text("Проверка обновлений") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { updateMessage = null }) { Text("Закрыть") }
+            },
+            dismissButton = {
+                val url = updateUrl
+                if (url != null) {
+                    TextButton(onClick = { openUrl(url) }) { Text("Открыть релиз") }
+                }
+            }
+        )
     }
 }
 
@@ -546,16 +668,20 @@ private fun FrozenImage(
     bitmap: Bitmap,
     inverted: Boolean,
     contrast: Float,
-    rotationQuarterTurns: Int,
+    rotationDegrees: Float,
+    onRotationChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    LaunchedEffect(rotationQuarterTurns) { offset = Offset.Zero }
+    val currentRotation by rememberUpdatedState(rotationDegrees)
+    val currentOnRotationChange by rememberUpdatedState(onRotationChange)
     BoxWithConstraints(modifier) {
-        // Для поворота на 90°/270° кадр меряется с переставленными сторонами,
+        val normalized = normalizeDegrees(rotationDegrees)
+        // Для поворотов около 90°/270° кадр меряется с переставленными сторонами,
         // иначе он обрезался бы по ширине экрана.
-        val turned = rotationQuarterTurns % 2 != 0
+        val turned = (normalized >= 45f && normalized < 135f) ||
+            (normalized >= 225f && normalized < 315f)
         val frameWidth = if (turned) maxHeight else maxWidth
         val frameHeight = if (turned) maxWidth else maxHeight
         Image(
@@ -577,13 +703,145 @@ private fun FrozenImage(
                     translationY = offset.y
                 )
                 .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, gestureZoom, _ ->
-                        scale = (scale * gestureZoom).coerceIn(1f, 8f)
-                        offset += pan
+                    val touchSlop = viewConfiguration.touchSlop
+                    val viewSize = size
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        val startScale = scale
+                        val startOffset = offset
+                        val startRotation = currentRotation
+                        var zoomAccum = 1f
+                        var panAccum = Offset.Zero
+                        var rotationAccum = 0f
+                        var pastSlop = false
+                        var lastRotation = startRotation
+                        do {
+                            val event = awaitPointerEvent()
+                            zoomAccum *= event.calculateZoom()
+                            panAccum += event.calculatePan()
+                            rotationAccum += event.calculateRotation()
+                            if (!pastSlop) {
+                                val zoomMotion =
+                                    abs(1f - zoomAccum) * max(viewSize.width, viewSize.height)
+                                if (panAccum.getDistance() > touchSlop ||
+                                    zoomMotion > touchSlop ||
+                                    abs(rotationAccum) > 0.05f
+                                ) {
+                                    pastSlop = true
+                                }
+                            }
+                            if (pastSlop) {
+                                scale = (startScale * zoomAccum).coerceIn(1f, 8f)
+                                offset = startOffset + panAccum
+                                lastRotation = normalizeDegrees(
+                                    startRotation +
+                                        Math.toDegrees(rotationAccum.toDouble()).toFloat()
+                                )
+                                currentOnRotationChange(lastRotation)
+                                event.changes.forEach {
+                                    if (it.positionChanged()) it.consume()
+                                }
+                            }
+                        } while (event.changes.any { it.pressed })
+                        if (pastSlop) {
+                            val snapped = snapToRightAngle(lastRotation)
+                            if (snapped != lastRotation) currentOnRotationChange(snapped)
+                        }
                     }
                 }
-                .rotate(90f * rotationQuarterTurns)
+                .rotate(rotationDegrees)
         )
+    }
+}
+
+private fun normalizeDegrees(value: Float): Float = ((value % 360f) + 360f) % 360f
+
+private fun snapToRightAngle(value: Float): Float {
+    val nearest = Math.round(value / 90f) * 90f
+    val delta = ((value - nearest + 540f) % 360f) - 180f
+    return if (abs(delta) <= 5f) normalizeDegrees(nearest) else value
+}
+
+private fun fetchLatestRelease(): Pair<String, String> {
+    val connection = URL("https://api.github.com/repos/Ersh44/ZGLZ/releases")
+        .openConnection() as HttpURLConnection
+    connection.connectTimeout = 8000
+    connection.readTimeout = 8000
+    connection.setRequestProperty("User-Agent", "ZGlz")
+    connection.setRequestProperty("Accept", "application/vnd.github+json")
+    try {
+        val code = connection.responseCode
+        if (code != 200) error("HTTP $code")
+        val body = connection.inputStream.bufferedReader().use { it.readText() }
+        val releases = JSONArray(body)
+        if (releases.length() == 0) error("нет релизов")
+        val latest = releases.getJSONObject(0)
+        val tag = latest.optString("tag_name")
+        val htmlUrl = latest.optString("html_url")
+        if (tag.isBlank()) error("в релизе нет тега")
+        return tag to htmlUrl
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun isNewer(remote: String, current: String): Boolean {
+    val remoteParts = remote.split('.').map { it.toIntOrNull() ?: 0 }
+    val currentParts = current.split('.').map { it.toIntOrNull() ?: 0 }
+    for (index in 0 until maxOf(remoteParts.size, currentParts.size)) {
+        val remotePart = remoteParts.getOrElse(index) { 0 }
+        val currentPart = currentParts.getOrElse(index) { 0 }
+        if (remotePart != currentPart) return remotePart > currentPart
+    }
+    return false
+}
+
+@Composable
+private fun SettingsMenuButton(
+    modifier: Modifier,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onPassport: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onAbout: () -> Unit
+) {
+    Box(modifier) {
+        FilledIconButton(
+            onClick = { onExpandedChange(true) },
+            modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = Color(0x66000000),
+                contentColor = Color.White
+            )
+        ) {
+            Icon(Icons.Filled.Settings, contentDescription = "Настройки")
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) }
+        ) {
+            DropdownMenuItem(
+                text = { Text("Паспорт камеры") },
+                onClick = {
+                    onExpandedChange(false)
+                    onPassport()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Проверить обновление") },
+                onClick = {
+                    onExpandedChange(false)
+                    onCheckUpdates()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("О программе") },
+                onClick = {
+                    onExpandedChange(false)
+                    onAbout()
+                }
+            )
+        }
     }
 }
 

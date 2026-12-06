@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пульт ZGlz</title>
+<style>
+  :root{
+    --base:#0a0e0d;
+    --surface:#111716;
+    --raised:#18201e;
+    --line:#24302c;
+    --ink:#e8efea;
+    --muted:#93a69d;
+    --amber:#e8a34c;
+    --amber-soft:rgba(232,163,76,.16);
+    --sans:"Avenir Next","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 700px at 24% 12%, #14201d 0%, #0a0e0d 52%, #070a09 100%);
+    color:var(--ink);
+    font:14px/1.5 var(--sans);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  button{font-family:inherit}
+  .page{max-width:1180px;margin:0 auto;padding:40px clamp(18px,4vw,56px) 90px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:28px;margin-bottom:38px;flex-wrap:wrap}
+  .brand h1{margin:0;font-size:clamp(26px,3vw,34px);font-weight:600;letter-spacing:-.035em;line-height:1.05}
+  .brand p{margin:9px 0 0;color:var(--muted);max-width:56ch;font-size:13.5px}
+  .build{font:12px var(--mono);color:var(--muted);display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .build .dot{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 14px rgba(232,163,76,.8)}
+  .workbench{display:grid;grid-template-columns:390px minmax(330px,460px);gap:clamp(30px,6vw,72px);justify-content:center;align-items:start}
+
+  /* ---------- phone ---------- */
+  .phone-wrap{position:relative}
+  .phone-wrap::before,.phone-wrap::after{
+    content:"";position:absolute;border-radius:50%;pointer-events:none;
+    border:1px solid rgba(147,166,157,.13);
+  }
+  .phone-wrap::before{inset:-26px}
+  .phone-wrap::after{inset:-62px;border-color:rgba(147,166,157,.06)}
+  .phone{
+    position:relative;width:390px;height:844px;background:#000;border-radius:42px;
+    box-shadow:0 34px 90px rgba(0,0,0,.62),0 0 0 1px #1d2623,0 0 0 10px #0c1110;
+    overflow:hidden;isolation:isolate;
+    --ctl-size:54px;--row-gap:14px;--frozen-gap:22px;--shutter-size:76px;
+    --bottom-pad:16px;--gear-size:48px;--scale-width:48px;--scale-top:45%;
+    --glass-top:.20;--glass-bottom:.05;--fill-alpha:.38;
+    --zoom-label-size:14px;--hint-size:11px;--accent:#4DD0E1;--label-color:#B0BEC5;
+  }
+  .screen{position:absolute;inset:0;background:#000;overflow:hidden}
+  .scene{position:absolute;inset:0;background:
+      radial-gradient(120% 90% at 50% 40%, #1b2420 0%, #0d1210 58%, #080b0a 100%);
+    transition:filter .12s linear;cursor:crosshair}
+  .scene-inner{position:absolute;inset:-32%;transform-origin:50% 50%;transition:transform .06s linear}
+  .desk-line{position:absolute;height:1px;background:rgba(255,255,255,.05);left:-20%;right:-20%}
+  .label{
+    position:absolute;left:50%;top:49%;width:252px;padding:17px 19px 15px;
+    transform:translate(-50%,-50%) rotate(-4deg);
+    background:#e7e1d2;color:#171816;border-radius:4px;
+    box-shadow:0 16px 42px rgba(0,0,0,.5);
+  }
+  .label .brandline{font:700 8.5px/1 var(--sans);letter-spacing:.14em}
+  .label .micro{margin-top:9px;font:5.4px/1.55 var(--sans);color:#2b2c28}
+  .label .micro strong{font-weight:700}
+  .label .rule{height:1px;background:rgba(23,24,22,.22);margin:8px 0}
+  .label .barcode{height:20px;margin-top:10px;background:repeating-linear-gradient(90deg,#141513 0 2px,transparent 2px 4px,#141513 4px 5px,transparent 5px 9px)}
+  .circuit{position:absolute;right:-34px;bottom:-26px;width:220px;height:180px;opacity:.6;
+    background:
+      linear-gradient(90deg,transparent 46%,#2b4a3f 46%,#2b4a3f 48%,transparent 48%) 0 0/46px 46px,
+      linear-gradient(0deg,transparent 46%,#2b4a3f 46%,#2b4a3f 48%,transparent 48%) 0 0/46px 46px;
+    -webkit-mask-image:radial-gradient(circle at 70% 70%,#000 0%,transparent 72%);
+            mask-image:radial-gradient(circle at 70% 70%,#000 0%,transparent 72%);}
+  .chip{position:absolute;right:34px;bottom:26px;width:52px;height:52px;border-radius:6px;
+    background:#111a17;border:1px solid #335247;box-shadow:inset 0 0 0 4px #0b1210}
+  .lens{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 50% 44%,transparent 52%,rgba(0,0,0,.42) 100%)}
+  .focus-ring{position:absolute;width:64px;height:64px;border:1px solid rgba(232,163,76,.9);
+    border-radius:6px;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .2s}
+  .focus-ring.show{animation:focus 1s ease-out}
+  @keyframes focus{0%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+
+  .frozen-layer{position:absolute;inset:0;display:none;z-index:3;overflow:hidden;touch-action:none;
+    background:radial-gradient(120% 90% at 50% 45%,#151d1a 0%,#090d0c 70%)}
+  .frozen-mode .frozen-layer{display:block}
+  .frozen-mode .scene,.frozen-mode .scale-zone,.frozen-mode .live-controls{display:none}
+  .frozen-card{position:absolute;left:50%;top:50%;width:310px;height:228px;margin:-114px 0 0 -155px;
+    transform-origin:50% 50%;background:#e7e1d2;border-radius:5px;color:#171816;
+    box-shadow:0 24px 60px rgba(0,0,0,.6);padding:18px 20px;will-change:transform}
+  .frozen-card .brandline{font:700 9px/1 var(--sans);letter-spacing:.14em}
+  .frozen-card .micro{margin-top:10px;font:5.8px/1.6 var(--sans)}
+  .frozen-card .barcode{height:26px;margin-top:12px;background:repeating-linear-gradient(90deg,#141513 0 2px,transparent 2px 4px,#141513 4px 5px,transparent 5px 9px)}
+
+  .topline{position:absolute;top:0;left:0;right:0;padding:13px 16px;z-index:6;pointer-events:none;display:flex;justify-content:space-between}
+  .zoom-label{font:500 var(--zoom-label-size) var(--sans);color:var(--label-color);letter-spacing:.01em}
+
+  .scale-zone{position:absolute;top:var(--scale-top);left:0;right:0;z-index:4;
+    bottom:calc(var(--bottom-pad) + var(--ctl-size) + var(--shutter-size) + 86px)}
+  .scale{position:absolute;top:0;bottom:0;width:var(--scale-width);touch-action:none;cursor:ns-resize}
+  .scale.left{left:0}.scale.right{right:0}
+  .scale-inner{position:absolute;inset:0;border-radius:999px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(255,255,255,var(--glass-top)),rgba(255,255,255,var(--glass-bottom)));
+    border:1px solid rgba(255,255,255,.28)}
+  .scale-track{position:absolute;left:0;right:0;top:24px;bottom:24px;overflow:hidden;border-radius:999px}
+  .scale-fill{position:absolute;left:0;right:0;top:var(--level,100%);bottom:0;background:rgba(0,0,0,var(--fill-alpha));transition:top .06s linear}
+  .scale-sign{position:absolute;left:50%;transform:translateX(-50%);z-index:2;font:500 18px var(--sans);color:rgba(255,255,255,.86)}
+  .scale-sign.plus{top:1px}.scale-sign.minus{bottom:1px}
+
+  .controls{position:absolute;left:0;right:0;bottom:0;z-index:8;display:flex;flex-direction:column;align-items:center;
+    padding:0 16px var(--bottom-pad)}
+  .ctl-row{display:flex;align-items:flex-start;justify-content:center;gap:var(--row-gap)}
+  .frozen-controls{display:none;align-items:center;flex-direction:column;width:100%}
+  .frozen-mode .frozen-controls{display:flex}
+  .ctl{width:var(--ctl-size);display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;
+    color:var(--label-color);font:10px var(--sans);padding:0;cursor:pointer}
+  .ctl .circle{width:var(--ctl-size);height:var(--ctl-size);border-radius:50%;display:grid;place-items:center;
+    background:rgba(0,0,0,.42);color:#fff;transition:background .12s,color .12s}
+  .ctl.active .circle{background:var(--accent);color:#000}
+  .ctl svg{width:calc(var(--ctl-size) * .42);height:calc(var(--ctl-size) * .42);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .ctl:focus-visible .circle,.shutter:focus-visible,.gear:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+  .shutter-row{position:relative;width:100%;display:flex;align-items:center;justify-content:center;margin-top:16px}
+  .shutter-block{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .shutter{width:var(--shutter-size);height:var(--shutter-size);border-radius:50%;border:0;background:var(--accent);
+    color:#000;display:grid;place-items:center;cursor:pointer}
+  .shutter svg{width:calc(var(--shutter-size) * .45);height:calc(var(--shutter-size) * .45);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .caption{font:11px var(--sans);color:var(--label-color)}
+  .gear{position:absolute;right:0;width:var(--gear-size);height:var(--gear-size);border-radius:50%;border:0;
+    background:rgba(0,0,0,.42);color:#fff;display:grid;place-items:center;cursor:pointer}
+  .gear svg{width:calc(var(--gear-size) * .48);height:calc(var(--gear-size) * .48);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .no-gear .gear{display:none}
+  .no-flash [data-action="flash"]{display:none}
+  .no-switch [data-action="camera"]{display:none}
+  .frozen-controls .ctl{margin:0}
+  .frozen-controls .ctl-row{margin-top:10px;gap:var(--frozen-gap)}
+  .hint-row{position:relative;width:100%;display:flex;align-items:center;justify-content:center;margin-top:10px}
+  .hint{font:var(--hint-size) var(--sans);color:#78909c;text-align:center;padding:0 52px;line-height:1.35}
+
+  .menu{position:absolute;right:12px;bottom:calc(var(--bottom-pad) + var(--ctl-size) + var(--shutter-size) + 96px);
+    z-index:30;min-width:206px;padding:6px;border:1px solid #2b3834;border-radius:13px;background:#151d1b;
+    box-shadow:0 22px 46px rgba(0,0,0,.55);display:none}
+  .menu-open .menu{display:block}
+  .menu button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:8px;background:none;
+    color:#dbe6e0;font:13px var(--sans);cursor:pointer}
+  .menu button:hover{background:#1e2825}
+  .menu button + button{margin-top:2px}
+
+  .scrim{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:24px;
+    background:rgba(0,0,0,.66);backdrop-filter:blur(2px)}
+  .modal-open .scrim{display:flex}
+  .modal{width:100%;max-height:70%;overflow:auto;background:#171f1d;border:1px solid #2b3834;border-radius:16px;
+    padding:18px 18px 14px;color:#e8efea;box-shadow:0 30px 70px rgba(0,0,0,.6)}
+  .modal h3{margin:0 0 10px;font:600 16px var(--sans);letter-spacing:-.01em}
+  .modal p{margin:0 0 9px;color:#b9c8c1;font-size:13px;line-height:1.45}
+  .modal pre{margin:0;white-space:pre-wrap;font:11px/1.5 var(--mono);color:#cfe0d8}
+  .modal .close{margin-top:12px;width:100%;padding:10px;border-radius:10px;border:1px solid #33423d;background:#1d2724;
+    color:#e8efea;font:13px var(--sans);cursor:pointer}
+  .toast{position:absolute;left:50%;bottom:calc(var(--bottom-pad) + 150px);transform:translate(-50%,10px);
+    background:#e8efea;color:#101513;padding:9px 14px;border-radius:999px;font:12px var(--sans);
+    opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:35;white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- panel ---------- */
+  .panel{border-top:1px solid var(--line);padding-top:18px;min-width:0}
+  .panel-top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:4px}
+  .panel-top h2{margin:0;font:600 12px var(--sans);letter-spacing:.03em;color:var(--muted)}
+  .panel-top span{font:11px var(--mono);color:#6f847b}
+  .group{padding:16px 0;border-bottom:1px solid var(--line)}
+  .group:last-of-type{border-bottom:0;padding-bottom:0}
+  .group h3{margin:0 0 4px;font:600 12px var(--sans);letter-spacing:.02em;color:var(--muted)}
+  .field{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;margin:11px 0}
+  .field label{font-size:13px;color:var(--ink)}
+  .field output{font:12px var(--mono);color:var(--amber);white-space:nowrap}
+  .field input[type=range]{grid-column:1/-1;width:100%;margin:2px 0 0}
+  .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;font-size:13px}
+  .switch{width:38px;height:22px;border-radius:11px;background:#26332f;border:0;position:relative;cursor:pointer;flex:0 0 auto}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#7d8f87;transition:left .16s,background .16s}
+  .switch[aria-pressed="true"]{background:rgba(232,163,76,.34)}
+  .switch[aria-pressed="true"]::after{left:19px;background:var(--amber)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{flex:1;padding:8px 6px;border:0;background:none;color:var(--muted);font:12px var(--sans);cursor:pointer}
+  .seg button.on{background:var(--amber-soft);color:var(--amber)}
+  .preset-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .preset{padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:12px var(--sans);cursor:pointer}
+  .preset:hover{border-color:var(--amber);color:var(--amber)}
+  .color-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px}
+  .color-row input[type=color]{width:46px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:2px;background:var(--line);border-radius:0;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:2px;background:var(--amber);border:0;cursor:ew-resize;box-shadow:0 0 0 4px rgba(232,163,76,.10)}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:2px;background:var(--amber);border:0;cursor:ew-resize}
+  input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(232,163,76,.34)}
+  select{background:#0d1211;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:12px var(--sans)}
+  .trace{display:flex;align-items:center;gap:11px;margin-top:10px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#0d1211}
+  .trace-dot{width:11px;height:11px;border-radius:50%;background:#31403b;flex:0 0 auto}
+  .trace.tick .trace-dot{background:var(--amber);animation:tick .14s ease-out}
+  .trace.limit .trace-dot{background:#ff7a5c;box-shadow:0 0 18px rgba(255,122,92,.8);animation:limit .26s ease-out}
+  .trace-label{font:11px var(--mono);color:var(--muted)}
+  @keyframes tick{0%{transform:scale(1.9);opacity:1}100%{transform:scale(1);opacity:1}}
+  @keyframes limit{0%{transform:scale(2.7);opacity:1}100%{transform:scale(1);opacity:1}}
+  .export textarea{width:100%;min-height:170px;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:9px;
+    background:#0c1110;color:#cfe0d8;font:11px/1.55 var(--mono);resize:vertical}
+  .export-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btn{padding:9px 13px;border-radius:8px;border:1px solid var(--line);background:#141b19;color:var(--ink);font:12px var(--sans);cursor:pointer}
+  .btn.primary{border-color:rgba(232,163,76,.5);color:var(--amber);background:rgba(232,163,76,.08)}
+  .btn:hover{border-color:var(--amber)}
+  .note{margin:9px 0 0;color:#7d9188;font-size:12px;line-height:1.45}
+  @media (max-width:1000px){
+    .workbench{grid-template-columns:minmax(0,390px)}
+    .phone-wrap{margin:0 auto}
+    .panel{max-width:520px;margin:0 auto;width:100%}
+    header{margin-bottom:30px}
+  }
+  @media (max-width:430px){
+    .page{padding-left:14px;padding-right:14px}
+    .phone{transform:scale(.86);transform-origin:top center}
+    .phone-wrap{height:726px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.53a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.88V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-flash" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11l-1 8.5L18.5 10H12l1-8z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2l1.1-2h6.4l1.1 2h1.2A2.5 2.5 0 0 1 19 8.5v8A2.5 2.5 0 0 1 16.5 19h-11A2.5 2.5 0 0 1 3 16.5v-8z"/><circle cx="11" cy="12.2" r="3.4"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><path d="M4 8h4l2-2h3a4 4 0 0 1 0 8H9l-2-2H4"/><circle cx="16.5" cy="8.5" r="2.1"/><path d="M6 17h3M6 20h5"/></symbol>
+  <symbol id="i-invert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/><path d="M7.5 7.5 12 12M16.5 7.5 12 12M7.5 16.5 12 12M16.5 16.5 12 12"/></symbol>
+  <symbol id="i-rotl" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2.3 6"/><path d="M4 5v5h5"/></symbol>
+  <symbol id="i-rotr" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2.3 6"/><path d="M20 5v5h-5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-shutter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="3"/><path d="M12 3.2v3M20.5 8l-2.6 1.6M18.6 18l-2.4-1.9M5.4 18l2.4-1.9M3.5 8l2.6 1.6"/></symbol>
+</svg>
+
+<div class="page">
+  <header>
+    <div class="brand">
+      <h1>Пульт ZGlz</h1>
+      <p>Крутите ползунки — макет меняется сразу. Значения внизу можно скопировать и прислать строкой: их внесу в приложение.</p>
+    </div>
+    <div class="build"><span class="dot"></span>0.1.8 · debug</div>
+  </header>
+
+  <div class="workbench">
+    <div class="phone-wrap">
+      <div class="phone" id="phone">
+        <div class="screen" id="screen">
+          <div class="scene" id="scene">
+            <div class="scene-inner" id="sceneInner">
+              <div class="desk-line" style="top:26%"></div>
+              <div class="desk-line" style="top:77%"></div>
+              <div class="label">
+                <div class="brandline">ZGLZ · ОБРАЗЕЦ</div>
+                <div class="micro"><strong>Состав:</strong> целлюлоза, мел, пигменты. Хранить при +5…+25 °C, беречь от влаги. Сделано в России. Партия 0426. Срок годности 24 месяца. Не является лекарственным средством.</div>
+                <div class="rule"></div>
+                <div class="micro">МАРКИРОВКА 04 26 1187 · 0.5 мг · 30 таблеток · серия A7K2</div>
+                <div class="barcode"></div>
+              </div>
+              <div class="circuit"></div>
+              <div class="chip"></div>
+            </div>
+            <div class="lens"></div>
+            <div class="focus-ring" id="focusRing"></div>
+          </div>
+
+          <div class="frozen-layer" id="frozenLayer">
+            <div class="frozen-card" id="frozenCard">
+              <div class="brandline">ZGLZ · ОБРАЗЕЦ</div>
+              <div class="micro"><strong>Состав:</strong> целлюлоза, мел, пигменты. Хранить при +5…+25 °C, беречь от влаги. Сделано в России. Партия 0426. Срок годности 24 месяца.</div>
+              <div class="barcode"></div>
+            </div>
+          </div>
+
+          <div class="topline"><span class="zoom-label" id="zoomLabel">1.0×</span></div>
+
+          <div class="scale-zone" id="scaleZone">
+            <div class="scale left" data-scale>
+              <div class="scale-inner"><div class="scale-track"><div class="scale-fill"></div></div></div>
+              <span class="scale-sign plus">+</span><span class="scale-sign minus">−</span>
+            </div>
+            <div class="scale right" data-scale>
+              <div class="scale-inner"><div class="scale-track"><div class="scale-fill"></div></div></div>
+              <span class="scale-sign plus">+</span><span class="scale-sign minus">−</span>
+            </div>
+          </div>
+
+          <div class="controls live-controls">
+            <div class="ctl-row">
+              <button class="ctl" data-action="flash" aria-pressed="false"><span class="circle"><svg><use href="#i-flash"/></svg></span><span>свет</span></button>
+              <button class="ctl" data-action="camera"><span class="circle"><svg><use href="#i-switch"/></svg></span><span>камера</span></button>
+              <button class="ctl" data-action="invert" aria-pressed="false"><span class="circle"><svg><use href="#i-invert"/></svg></span><span>инверсия</span></button>
+              <button class="ctl" data-action="contrast"><span class="circle"><svg><use href="#i-contrast"/></svg></span><span>контраст</span></button>
+            </div>
+            <div class="shutter-row">
+              <div class="shutter-block">
+                <button class="shutter" id="freezeBtn" aria-label="Заморозить кадр"><svg><use href="#i-shutter"/></svg></button>
+                <span class="caption">заморозить</span>
+              </div>
+              <button class="gear" id="gearBtn" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
+            </div>
+          </div>
+
+          <div class="controls frozen-controls">
+            <div class="ctl-row">
+              <button class="ctl" data-rot="-90"><span class="circle"><svg><use href="#i-rotl"/></svg></span><span>влево</span></button>
+              <button class="ctl" data-rot="90"><span class="circle"><svg><use href="#i-rotr"/></svg></span><span>вправо</span></button>
+            </div>
+            <div class="ctl-row">
+              <button class="ctl" id="backBtn"><span class="circle"><svg><use href="#i-back"/></svg></span><span>к камере</span></button>
+              <button class="ctl" data-action="invert" aria-pressed="false"><span class="circle"><svg><use href="#i-invert"/></svg></span><span>инверсия</span></button>
+              <button class="ctl" data-action="contrast"><span class="circle"><svg><use href="#i-contrast"/></svg></span><span>контраст</span></button>
+              <button class="ctl" id="saveBtn"><span class="circle"><svg><use href="#i-save"/></svg></span><span>сохранить</span></button>
+            </div>
+            <div class="hint-row">
+              <span class="hint">два пальца — масштаб и поворот · палец — сдвинуть</span>
+              <button class="gear" id="gearBtnFrozen" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
+            </div>
+          </div>
+
+          <div class="menu" id="menu">
+            <button data-menu="passport">Паспорт камеры</button>
+            <button data-menu="update">Проверить обновление</button>
+            <button data-menu="about">О программе</button>
+          </div>
+
+          <div class="scrim" id="scrim">
+            <div class="modal" role="dialog" aria-modal="true">
+              <h3 id="modalTitle"></h3>
+              <div id="modalBody"></div>
+              <button class="close" id="modalClose">Закрыть</button>
+            </div>
+          </div>
+
+          <div class="toast" id="toast">Сохранено в галерею</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.8</span></div>
+
+      <section class="group">
+        <h3>Режим</h3>
+        <div class="seg" id="modeSeg">
+          <button data-mode="live" class="on">Камера</button>
+          <button data-mode="frozen">Кадр</button>
+        </div>
+        <div class="preset-row">
+          <button class="preset" data-preset="current">Как сейчас</button>
+          <button class="preset" data-preset="large">Крупнее</button>
+          <button class="preset" data-preset="compact">Компактно</button>
+        </div>
+      </section>
+
+      <section class="group">
+        <h3>Что показывать</h3>
+        <div class="switch-row"><span>Шестерёнка</span><button class="switch" data-toggle="showGear" aria-pressed="true"></button></div>
+        <div class="switch-row"><span>Фонарик</span><button class="switch" data-toggle="showFlash" aria-pressed="true"></button></div>
+        <div class="switch-row"><span>Переключение камер</span><button class="switch" data-toggle="showCameraSwitch" aria-pressed="false"></button></div>
+      </section>
+
+      <section class="group">
+        <h3>Раскладка</h3>
+        <div class="field"><label for="buttonSize">Кнопка</label><output></output><input id="buttonSize" type="range" data-key="buttonSize" min="40" max="72" step="1" data-suffix=" dp"></div>
+        <div class="field"><label for="rowGap">Отступ в ряду</label><output></output><input id="rowGap" type="range" data-key="rowGap" min="6" max="30" step="1" data-suffix=" dp"></div>
+        <div class="field"><label for="frozenGap">Отступ в кадре</label><output></output><input id="frozenGap" type="range" data-key="frozenGap" min="10" max="36" step="1" data-suffix=" dp"></div>
+        <div class="field"><label for="shutterSize">Затвор</label><output></output><input id="shutterSize" type="range" data-key="shutterSize" min="60" max="96" step="1" data-suffix=" dp"></div>
+        <div class="field"><label for="bottomPad">Нижний отступ</label><output></output><input id="bottomPad" type="range" data-key="bottomPad" min="4" max="32" step="1" data-suffix=" dp"></div>
+        <div class="field"><label for="gearSize">Шестерёнка</label><output></output><input id="gearSize" type="range" data-key="gearSize" min="40" max="60" step="1" data-suffix=" dp"></div>
+      </section>
+
+      <section class="group">
+        <h3>Шкалы зума</h3>
+        <div class="field"><label for="scaleWidth">Ширина</label><output></output><input id="scaleWidth" type="range" data-key="scaleWidth" min="32" max="64" step="1" data-suffix=" dp"></div>
+        <div class="field"><label for="scaleTop">Верх шкалы</label><output></output><input id="scaleTop" type="range" data-key="scaleTop" min="30" max="60" step="1" data-suffix="%"></div>
+        <div class="field"><label for="glassTop">Стекло сверху</label><output></output><input id="glassTop" type="range" data-key="glassTop" min="0" max="0.4" step="0.01" data-alpha="true"></div>
+        <div class="field"><label for="glassBottom">Стекло снизу</label><output></output><input id="glassBottom" type="range" data-key="glassBottom" min="0" max="0.2" step="0.01" data-alpha="true"></div>
+        <div class="field"><label for="fillAlpha">Заливка</label><output></output><input id="fillAlpha" type="range" data-key="fillAlpha" min="0.1" max="0.7" step="0.01" data-alpha="true"></div>
+      </section>
+
+      <section class="group">
+        <h3>Текст и цвет</h3>
+        <div class="field"><label for="zoomLabelSize">Индикатор зума</label><output></output><input id="zoomLabelSize" type="range" data-key="zoomLabelSize" min="10" max="20" step="1" data-suffix=" sp"></div>
+        <div class="field"><label for="hintSize">Подсказка</label><output></output><input id="hintSize" type="range" data-key="hintSize" min="9" max="14" step="1" data-suffix=" sp"></div>
+        <div class="color-row"><span>Акцент</span><input type="color" data-key="accent" value="#4DD0E1"></div>
+        <div class="color-row"><span>Подписи</span><input type="color" data-key="labelColor" value="#B0BEC5"></div>
+      </section>
+
+      <section class="group">
+        <h3>Вибрация</h3>
+        <div class="field"><label for="tickStep">Шаг тика</label><output></output><input id="tickStep" type="range" data-key="tickStep" min="1" max="5" step="0.5" data-suffix="%"></div>
+        <div class="field" style="grid-template-columns:1fr auto">
+          <label for="strongHaptic">Отклик на упоре</label>
+          <select id="strongHaptic" data-key="strongHaptic">
+            <option value="LongPress">LongPress</option>
+            <option value="DoubleTick">Двойной тик</option>
+            <option value="Amplitude">Амплитуда ×2</option>
+          </select>
+        </div>
+        <div class="trace" id="trace"><span class="trace-dot"></span><span class="trace-label" id="traceLabel">потяните шкалу в макете</span></div>
+        <p class="note">Силу отклика проверяем на телефоне. Здесь задаём шаг и тип; трасса показывает, когда сработает тик и когда упор.</p>
+      </section>
+
+      <section class="group export">
+        <h3>Экспорт</h3>
+        <textarea id="exportText" readonly spellcheck="false"></textarea>
+        <div class="export-actions">
+          <button class="btn primary" id="copyBtn">Скопировать</button>
+          <button class="btn" id="downloadBtn">Скачать JSON</button>
+          <button class="btn" id="resetBtn">Сбросить</button>
+        </div>
+        <p class="note">Скопируйте строку целиком и пришлите в чат. Значения перенесу в Kotlin без пересказа.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = (s, r=document) => r.querySelector(s);
+  const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const norm = d => ((d % 360) + 360) % 360;
+  const ZMIN = 0.7, ZMAX = 10;
+
+  const defaults = {
+    mode:"live",
+    zoom:1.0, frozenZoom:1.0, rotation:0, frozenPanX:0, frozenPanY:0,
+    inverted:false, contrast:1, torch:false,
+    buttonSize:54, rowGap:14, frozenGap:22, shutterSize:76, bottomPad:16, gearSize:48,
+    scaleWidth:48, scaleTop:45, glassTop:0.20, glassBottom:0.05, fillAlpha:0.38,
+    zoomLabelSize:14, hintSize:11, accent:"#4DD0E1", labelColor:"#B0BEC5",
+    tickStep:2, strongHaptic:"LongPress",
+    showGear:true, showFlash:true, showCameraSwitch:false
+  };
+  let state = Object.assign({}, defaults);
+
+  const phone = $("#phone");
+  const scene = $("#scene");
+  const sceneInner = $("#sceneInner");
+  const zoomLabel = $("#zoomLabel");
+  const frozenCard = $("#frozenCard");
+  const focusRing = $("#focusRing");
+  const trace = $("#trace");
+  const traceLabel = $("#traceLabel");
+
+  const layoutPresets = {
+    current:{buttonSize:54,rowGap:14,frozenGap:22,shutterSize:76,bottomPad:16,gearSize:48},
+    large:{buttonSize:64,rowGap:18,frozenGap:28,shutterSize:88,bottomPad:20,gearSize:54},
+    compact:{buttonSize:46,rowGap:10,frozenGap:16,shutterSize:66,bottomPad:10,gearSize:42}
+  };
+
+  function progressFor(z){
+    return clamp(Math.log(z / ZMIN) / Math.log(ZMAX / ZMIN), 0, 1);
+  }
+
+  function render(){
+    phone.classList.toggle("frozen-mode", state.mode === "frozen");
+    phone.classList.toggle("no-gear", !state.showGear);
+    phone.classList.toggle("no-flash", !state.showFlash);
+    phone.classList.toggle("no-switch", !state.showCameraSwitch);
+
+    phone.style.setProperty("--ctl-size", state.buttonSize + "px");
+    phone.style.setProperty("--row-gap", state.rowGap + "px");
+    phone.style.setProperty("--frozen-gap", state.frozenGap + "px");
+    phone.style.setProperty("--shutter-size", state.shutterSize + "px");
+    phone.style.setProperty("--bottom-pad", state.bottomPad + "px");
+    phone.style.setProperty("--gear-size", state.gearSize + "px");
+    phone.style.setProperty("--scale-width", state.scaleWidth + "px");
+    phone.style.setProperty("--scale-top", state.scaleTop + "%");
+    phone.style.setProperty("--glass-top", state.glassTop);
+    phone.style.setProperty("--glass-bottom", state.glassBottom);
+    phone.style.setProperty("--fill-alpha", state.fillAlpha);
+    phone.style.setProperty("--zoom-label-size", state.zoomLabelSize + "px");
+    phone.style.setProperty("--hint-size", state.hintSize + "px");
+    phone.style.setProperty("--accent", state.accent);
+    phone.style.setProperty("--label-color", state.labelColor);
+
+    scene.style.filter = (state.inverted ? "invert(1) " : "") + "contrast(" + state.contrast + ")";
+    sceneInner.style.transform = "scale(" + (1 + (state.zoom - 1) * 0.62) + ")";
+
+    const p = progressFor(state.zoom);
+    $$(".scale-fill").forEach(el => el.style.setProperty("--level", (100 - p * 100) + "%"));
+
+    let label;
+    if (state.mode === "live") {
+      label = state.zoom.toFixed(1) + "×";
+    } else {
+      const a = Math.round(norm(state.rotation));
+      label = a % 90 === 0 ? "кадр" : "кадр · " + a + "°";
+    }
+    zoomLabel.textContent = label;
+
+    frozenCard.style.transform =
+      "translate(" + state.frozenPanX + "px," + state.frozenPanY + "px) rotate(" + state.rotation + "deg) scale(" + state.frozenZoom + ")";
+
+    $$('[data-action="invert"]').forEach(b => b.setAttribute("aria-pressed", String(state.inverted)));
+    const flash = $('[data-action="flash"]');
+    if (flash) { flash.classList.toggle("active", state.torch); flash.setAttribute("aria-pressed", String(state.torch)); }
+    const cameraBtn = $('[data-action="camera"]');
+    if (cameraBtn) cameraBtn.classList.toggle("active", false);
+
+    $$('[data-toggle]').forEach(b => b.setAttribute("aria-pressed", String(!!state[b.dataset.toggle])));
+    $$('#modeSeg button').forEach(b => b.classList.toggle("on", b.dataset.mode === state.mode));
+
+    $$('input[type="range"][data-key]').forEach(input => {
+      const key = input.dataset.key;
+      if (document.activeElement !== input) input.value = state[key];
+      const out = input.closest(".field").querySelector("output");
+      if (out) out.textContent = formatValue(key, state[key], input);
+    });
+    $$('input[type="color"][data-key]').forEach(input => { input.value = state[input.dataset.key]; });
+    $$('select[data-key]').forEach(sel => { sel.value = state[sel.dataset.key]; });
+
+    $("#exportText").value = JSON.stringify(exportModel(), null, 2);
+  }
+
+  function formatValue(key, value, input){
+    if (input.dataset.alpha === "true") return Number(value).toFixed(2);
+    const suffix = input.dataset.suffix || "";
+    const num = (key === "tickStep") ? Number(value).toFixed(1).replace(/\.0$/, "") : String(value);
+    return num + suffix;
+  }
+
+  function exportModel(){
+    return {
+      version:"0.1.8",
+      buttonSizeDp:state.buttonSize,
+      rowSpacingDp:state.rowGap,
+      frozenRowSpacingDp:state.frozenGap,
+      shutterSizeDp:state.shutterSize,
+      bottomPaddingDp:state.bottomPad,
+      gearSizeDp:state.gearSize,
+      scaleWidthDp:state.scaleWidth,
+      scaleTopPercent:state.scaleTop,
+      scaleGlassTopAlpha:Number(state.glassTop.toFixed(2)),
+      scaleGlassBottomAlpha:Number(state.glassBottom.toFixed(2)),
+      scaleFillAlpha:Number(state.fillAlpha.toFixed(2)),
+      zoomLabelSizeSp:state.zoomLabelSize,
+      hintSizeSp:state.hintSize,
+      accentColor:state.accent.toUpperCase(),
+      labelColor:state.labelColor.toUpperCase(),
+      zoomMin:ZMIN,
+      zoomMax:ZMAX,
+      hapticTickPercent:state.tickStep,
+      strongHaptic:state.strongHaptic,
+      snapDegrees:5
+    };
+  }
+
+  $$('input[type="range"][data-key]').forEach(input => {
+    input.addEventListener("input", () => {
+      const key = input.dataset.key;
+      state[key] = parseFloat(input.value);
+      render();
+    });
+  });
+  $$('input[type="color"][data-key]').forEach(input => {
+    input.addEventListener("input", () => { state[input.dataset.key] = input.value; render(); });
+  });
+  $$('select[data-key]').forEach(sel => {
+    sel.addEventListener("change", () => { state[sel.dataset.key] = sel.value; render(); });
+  });
+  $$('[data-toggle]').forEach(btn => {
+    btn.addEventListener("click", () => {
+      state[btn.dataset.toggle] = !state[btn.dataset.toggle];
+      render();
+    });
+  });
+  $$('#modeSeg button').forEach(btn => {
+    btn.addEventListener("click", () => { state.mode = btn.dataset.mode; render(); });
+  });
+  $$('[data-preset]').forEach(btn => {
+    btn.addEventListener("click", () => {
+      Object.assign(state, layoutPresets[btn.dataset.preset]);
+      render();
+    });
+  });
+
+  // phone: live controls
+  $$('[data-action="invert"]').forEach(btn => btn.addEventListener("click", () => {
+    state.inverted = !state.inverted; render();
+  }));
+  $$('[data-action="contrast"]').forEach(btn => btn.addEventListener("click", () => {
+    state.contrast = state.contrast === 1 ? 1.5 : state.contrast === 1.5 ? 2 : 1;
+    render();
+  }));
+  const flashBtn = $('[data-action="flash"]');
+  if (flashBtn) flashBtn.addEventListener("click", () => { state.torch = !state.torch; render(); });
+
+  $("#freezeBtn").addEventListener("click", () => {
+    state.mode = "frozen";
+    state.rotation = 0;
+    state.frozenZoom = 1;
+    state.frozenPanX = 0;
+    state.frozenPanY = 0;
+    render();
+  });
+  $("#backBtn").addEventListener("click", () => { state.mode = "live"; render(); });
+  $("#saveBtn").addEventListener("click", () => showToast("Сохранено в галерею"));
+  $$('[data-rot]').forEach(btn => btn.addEventListener("click", () => {
+    state.rotation = norm(state.rotation + Number(btn.dataset.rot));
+    render();
+  }));
+
+  // tap to focus
+  scene.addEventListener("pointerdown", e => {
+    if (state.mode !== "live") return;
+    const rect = scene.getBoundingClientRect();
+    focusRing.style.left = (e.clientX - rect.left) + "px";
+    focusRing.style.top = (e.clientY - rect.top) + "px";
+    focusRing.classList.remove("show");
+    void focusRing.offsetWidth;
+    focusRing.classList.add("show");
+  });
+
+  // zoom scales
+  $$('.scale').forEach(scale => {
+    const track = $(".scale-track", scale);
+    let dragging = false;
+    let lastProgress = null;
+    let wasLimit = false;
+
+    function setFromEvent(e){
+      const rect = track.getBoundingClientRect();
+      const y = clamp(e.clientY - rect.top, 0, rect.height);
+      const progress = 1 - y / rect.height;
+      state.zoom = clamp(ZMIN * Math.pow(ZMAX / ZMIN, progress), ZMIN, ZMAX);
+      state.zoom = Math.round(state.zoom * 10) / 10;
+      haptic(progress, lastProgress, wasLimit);
+      lastProgress = progress;
+      wasLimit = progress <= 0.001 || progress >= 0.999;
+      render();
+    }
+
+    scale.addEventListener("pointerdown", e => {
+      dragging = true;
+      scale.setPointerCapture(e.pointerId);
+      const rect = track.getBoundingClientRect();
+      const y = clamp(e.clientY - rect.top, 0, rect.height);
+      lastProgress = 1 - y / rect.height;
+      wasLimit = lastProgress <= 0.001 || lastProgress >= 0.999;
+      setFromEvent(e);
+    });
+    scale.addEventListener("pointermove", e => { if (dragging) setFromEvent(e); });
+    scale.addEventListener("pointerup", () => { dragging = false; lastProgress = null; });
+    scale.addEventListener("pointercancel", () => { dragging = false; lastProgress = null; });
+  });
+
+  function haptic(progress, previous, wasLimit){
+    if (previous === null) return;
+    const atLimit = progress <= 0.001 || progress >= 0.999;
+    if (atLimit && !wasLimit) {
+      pulse("limit");
+    } else if (!atLimit && Math.abs(progress - previous) >= state.tickStep / 100) {
+      pulse("tick");
+    }
+  }
+  function pulse(kind){
+    trace.classList.remove("tick", "limit");
+    void trace.offsetWidth;
+    trace.classList.add(kind);
+    traceLabel.textContent = kind === "limit" ? "упор · " + state.strongHaptic : "тик";
+    clearTimeout(pulse._t);
+    pulse._t = setTimeout(() => {
+      trace.classList.remove("tick", "limit");
+      traceLabel.textContent = "шаг " + state.tickStep + "% · упор " + state.strongHaptic;
+    }, 260);
+  }
+  traceLabel.textContent = "шаг 2% · упор LongPress";
+
+  // frozen gestures
+  const frozenLayer = $("#frozenLayer");
+  const pointers = new Map();
+  let gesture = null;
+
+  frozenLayer.addEventListener("pointerdown", e => {
+    frozenLayer.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    if (pointers.size === 1) {
+      gesture = { panX:state.frozenPanX, panY:state.frozenPanY, x:e.clientX, y:e.clientY };
+    } else if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      gesture = {
+        dist:Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+        angle:Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x),
+        zoom:state.frozenZoom, rotation:state.rotation
+      };
+    }
+  });
+  frozenLayer.addEventListener("pointermove", e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    if (pointers.size === 1 && gesture && gesture.panX !== undefined) {
+      state.frozenPanX = gesture.panX + (e.clientX - gesture.x);
+      state.frozenPanY = gesture.panY + (e.clientY - gesture.y);
+      render();
+    } else if (pointers.size === 2 && gesture && gesture.dist !== undefined) {
+      const pts = Array.from(pointers.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+      state.frozenZoom = clamp(gesture.zoom * (dist / Math.max(1, gesture.dist)), 1, 8);
+      state.rotation = norm(gesture.rotation + (angle - gesture.angle) * 180 / Math.PI);
+      render();
+    }
+  });
+  function endPointer(e){
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2 && gesture) {
+      const last = gesture;
+      gesture = pointers.size === 1 ? { panX:state.frozenPanX, panY:state.frozenPanY, x:e.clientX, y:e.clientY } : null;
+      if (pointers.size === 0 && last.dist !== undefined) {
+        const nearest = Math.round(state.rotation / 90) * 90;
+        const delta = ((state.rotation - nearest + 540) % 360) - 180;
+        if (Math.abs(delta) <= 5) { state.rotation = norm(nearest); render(); }
+      }
+    }
+  }
+  frozenLayer.addEventListener("pointerup", endPointer);
+  frozenLayer.addEventListener("pointercancel", endPointer);
+
+  // gear menu + modals
+  function toggleMenu(){ phone.classList.toggle("menu-open"); }
+  $("#gearBtn").addEventListener("click", e => { e.stopPropagation(); toggleMenu(); });
+  $("#gearBtnFrozen").addEventListener("click", e => { e.stopPropagation(); toggleMenu(); });
+  $("#screen").addEventListener("click", e => {
+    if (!e.target.closest("#menu") && !e.target.closest(".gear")) phone.classList.remove("menu-open");
+  });
+  $$('#menu button').forEach(btn => btn.addEventListener("click", () => {
+    phone.classList.remove("menu-open");
+    openModal(btn.dataset.menu);
+  }));
+
+  const modalContent = {
+    passport:{
+      title:"Паспорт камеры",
+      body:"<pre>Xiaomi 25102PCBE · Android 17 (SDK 37)\nКамеры: 2 (задняя id 0, передняя id 1)\nЗадняя: 6.62 мм · сенсор 9.81×7.35 мм\nЭквивалент 35 мм: ≈ 23 мм\nМин. фокус: 10.0 dpt (~10 см)\nJPEG: 4096×3072 (12.6 МП)\nЗум: 0.7× … 10.0×</pre>"
+    },
+    update:{
+      title:"Проверка обновлений",
+      body:"<p>У вас последняя версия: 0.1.8.</p><p>В приложении проверка идёт по GitHub Releases. Здесь это демонстрация ответа.</p>"
+    },
+    about:{
+      title:"О программе",
+      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.8</strong></p><p>github.com/Ersh44/ZGLZ</p>"
+    }
+  };
+  function openModal(kind){
+    const data = modalContent[kind];
+    if (!data) return;
+    $("#modalTitle").textContent = data.title;
+    $("#modalBody").innerHTML = data.body;
+    phone.classList.add("modal-open");
+  }
+  $("#modalClose").addEventListener("click", () => phone.classList.remove("modal-open"));
+  $("#scrim").addEventListener("click", e => {
+    if (e.target === e.currentTarget) phone.classList.remove("modal-open");
+  });
+
+  function showToast(text){
+    const toast = $("#toast");
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove("show"), 1500);
+  }
+
+  // export
+  $("#copyBtn").addEventListener("click", async () => {
+    const text = $("#exportText").value;
+    const btn = $("#copyBtn");
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = "Скопировано";
+    } catch (err) {
+      const ta = $("#exportText");
+      ta.removeAttribute("readonly");
+      ta.select();
+      document.execCommand("copy");
+      ta.setAttribute("readonly", "readonly");
+      btn.textContent = "Скопировано";
+    }
+    setTimeout(() => { btn.textContent = "Скопировать"; }, 1400);
+  });
+  $("#downloadBtn").addEventListener("click", () => {
+    const blob = new Blob([$("#exportText").value], {type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "zglz-design.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $("#resetBtn").addEventListener("click", () => {
+    const mode = state.mode;
+    state = Object.assign({}, defaults, {mode});
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

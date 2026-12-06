@@ -18,9 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -29,12 +27,10 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
 
 private val LabelInset = 24.dp
-private val StepDelta = 0.02f
 
 @Composable
 internal fun ZoomScale(
@@ -44,7 +40,6 @@ internal fun ZoomScale(
     onZoomChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptics = LocalHapticFeedback.current
     val changeZoom by rememberUpdatedState(onZoomChange)
     val currentZoom = zoom.coerceIn(range)
     // Equal travel represents equal relative changes (e.g. 1× to 2× and 2× to 4×).
@@ -74,38 +69,18 @@ internal fun ZoomScale(
                 }
             }
             .pointerInput(range.start, range.endInclusive) {
-                var last = fraction
-                var wasAtTop = fraction >= 1f
                 detectDragGestures(
                     onDragStart = { point ->
-                        val progress = progressAt(point.y, size.height, LabelInset.toPx())
-                        changeZoom(zoomAt(progress))
-                        last = progress
-                        wasAtTop = progress >= 1f
+                        changeZoom(zoomAt(progressAt(point.y, size.height, LabelInset.toPx())))
                     }
                 ) { change, _ ->
                     change.consume()
-                    val progress = progressAt(change.position.y, size.height, LabelInset.toPx())
-                    changeZoom(zoomAt(progress))
-                    val atTop = progress >= 1f
-                    if (atTop && !wasAtTop) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    } else if (abs(progress - last) >= StepDelta) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    last = progress
-                    wasAtTop = atTop
+                    changeZoom(zoomAt(progressAt(change.position.y, size.height, LabelInset.toPx())))
                 }
             }
             .pointerInput(range.start, range.endInclusive) {
                 detectTapGestures { point ->
-                    val progress = progressAt(point.y, size.height, LabelInset.toPx())
-                    changeZoom(zoomAt(progress))
-                    if (progress <= 0f || progress >= 1f) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    } else {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    changeZoom(zoomAt(progressAt(point.y, size.height, LabelInset.toPx())))
                 }
             }
     ) {

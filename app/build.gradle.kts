@@ -12,8 +12,8 @@ android {
         applicationId = "ru.eaa.zglz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 9
+        versionName = "0.1.8"
     }
 
     buildTypes {
