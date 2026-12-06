@@ -217,6 +217,10 @@ fun LoupeScreen() {
     var frozenFile by remember { mutableStateOf<File?>(null) }
     var rotationDegrees by remember { mutableStateOf(0f) }
     var frozenScale by remember { mutableStateOf(1f) }
+
+    DisposableEffect(Unit) {
+        onDispose { frozenFile?.delete() }
+    }
     var inverted by remember { mutableStateOf(false) }
     var contrast by remember { mutableStateOf(1f) }
     var report by remember { mutableStateOf("") }
@@ -322,6 +326,7 @@ fun LoupeScreen() {
 
     fun freezeFrame() {
         val capture = imageCapture ?: return
+        frozenFile?.delete()
         val file = File(context.cacheDir, "zglz_${System.currentTimeMillis()}.jpg")
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
         capture.takePicture(options, ioExecutor, object : ImageCapture.OnImageSavedCallback {
@@ -343,6 +348,14 @@ fun LoupeScreen() {
                 mainExecutor.execute { toast("Ошибка съёмки: ${exception.message}") }
             }
         })
+    }
+
+    fun discardFrozen() {
+        frozen = null
+        frozenFile?.delete()
+        frozenFile = null
+        rotationDegrees = 0f
+        frozenScale = 1f
     }
 
     fun saveFrozen() {
@@ -374,6 +387,10 @@ fun LoupeScreen() {
     }
 
     fun openUrl(url: String) {
+        if (!url.startsWith("https://")) {
+            toast("Ссылка отклонена")
+            return
+        }
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }.onFailure { toast("Не удалось открыть ссылку") }
@@ -575,9 +592,7 @@ fun LoupeScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ControlButton(icon = Icons.AutoMirrored.Filled.ArrowBack, label = "к камере") {
-                            frozen = null
-                            frozenFile = null
-                            rotationDegrees = 0f
+                            discardFrozen()
                         }
                         ControlButton(
                             icon = Icons.Filled.InvertColors,
@@ -597,15 +612,16 @@ fun LoupeScreen() {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         Row(
                             modifier = Modifier.align(Alignment.CenterStart),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             GestureHintIcon(R.drawable.gesture_zoom, "масштаб")
+                            GestureHintIcon(R.drawable.gesture_rotate, "поворот")
                             GestureHintIcon(
                                 R.drawable.gesture_pan,
                                 "сдвинуть",
                                 tint = if (frozenScale > 1.001f) {
-                                    Color(0xFF78909C)
+                                    Color.White
                                 } else {
                                     Color(0xFF37474F)
                                 }
@@ -631,7 +647,7 @@ fun LoupeScreen() {
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .padding(horizontal = 48.dp)
-                            .padding(bottom = if (frozen == null) 42.dp else 16.dp)
+                            .padding(bottom = if (frozen == null) 42.dp else 18.dp)
                             .clip(RoundedCornerShape(18.dp))
                             .background(Color(0xE6151D1B))
                             .border(1.dp, Color(0xFF2B3834), RoundedCornerShape(18.dp))
@@ -855,6 +871,8 @@ private fun fetchLatestRelease(): Pair<String, String> {
         val latest = releases.getJSONObject(0)
         val tag = latest.optString("tag_name")
         val htmlUrl = latest.optString("html_url")
+            .takeIf { it.startsWith("https://github.com/Ersh44/ZGLZ/releases/") }
+            ?: "https://github.com/Ersh44/ZGLZ/releases"
         if (tag.isBlank()) error("в релизе нет тега")
         return tag to htmlUrl
     } finally {
@@ -909,13 +927,13 @@ private fun MenuDivider() {
 private fun GestureHintIcon(
     @DrawableRes resId: Int,
     description: String,
-    tint: Color = Color(0xFF78909C)
+    tint: Color = Color.White
 ) {
     Icon(
         painter = painterResource(resId),
         contentDescription = description,
         tint = tint,
-        modifier = Modifier.size(26.dp)
+        modifier = Modifier.size(52.dp)
     )
 }
 
