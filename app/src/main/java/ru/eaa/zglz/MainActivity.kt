@@ -22,6 +22,7 @@ import android.provider.MediaStore
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.annotation.DrawableRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,11 +75,9 @@ import androidx.compose.material.icons.filled.Exposure
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.InvertColors
-import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -111,6 +110,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -216,6 +216,7 @@ fun LoupeScreen() {
     var frozen by remember { mutableStateOf<Bitmap?>(null) }
     var frozenFile by remember { mutableStateOf<File?>(null) }
     var rotationDegrees by remember { mutableStateOf(0f) }
+    var frozenScale by remember { mutableStateOf(1f) }
     var inverted by remember { mutableStateOf(false) }
     var contrast by remember { mutableStateOf(1f) }
     var report by remember { mutableStateOf("") }
@@ -331,6 +332,7 @@ fun LoupeScreen() {
                         frozen = bitmap
                         frozenFile = file
                         rotationDegrees = 0f
+                        frozenScale = 1f
                     } else {
                         toast("Не удалось прочитать кадр")
                     }
@@ -448,6 +450,7 @@ fun LoupeScreen() {
                 contrast = contrast,
                 rotationDegrees = rotationDegrees,
                 onRotationChange = { rotationDegrees = it },
+                onScaleChange = { frozenScale = it },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -597,9 +600,16 @@ fun LoupeScreen() {
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            GestureHintIcon(Icons.Filled.ZoomIn, "масштаб")
-                            GestureHintIcon(Icons.AutoMirrored.Filled.RotateRight, "поворот")
-                            GestureHintIcon(Icons.Filled.OpenWith, "сдвинуть")
+                            GestureHintIcon(R.drawable.gesture_zoom, "масштаб")
+                            GestureHintIcon(
+                                R.drawable.gesture_pan,
+                                "сдвинуть",
+                                tint = if (frozenScale > 1.001f) {
+                                    Color(0xFF78909C)
+                                } else {
+                                    Color(0xFF37474F)
+                                }
+                            )
                         }
                         SettingsButton(
                             modifier = Modifier.align(Alignment.CenterEnd),
@@ -715,12 +725,14 @@ private fun FrozenImage(
     contrast: Float,
     rotationDegrees: Float,
     onRotationChange: (Float) -> Unit,
+    onScaleChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val currentRotation by rememberUpdatedState(rotationDegrees)
     val currentOnRotationChange by rememberUpdatedState(onRotationChange)
+    val currentOnScaleChange by rememberUpdatedState(onScaleChange)
     BoxWithConstraints(modifier) {
         val normalized = normalizeDegrees(rotationDegrees)
         // Для поворотов около 90°/270° кадр меряется с переставленными сторонами,
@@ -778,6 +790,7 @@ private fun FrozenImage(
                             if (pastSlop) {
                                 val newScale = (startScale * zoomAccum).coerceIn(1f, 8f)
                                 scale = newScale
+                                currentOnScaleChange(newScale)
                                 // Без увеличения кадр не двигаем: иначе он уезжает в пустоту.
                                 offset = if (newScale <= 1.001f) {
                                     Offset.Zero
@@ -893,12 +906,16 @@ private fun MenuDivider() {
 }
 
 @Composable
-private fun GestureHintIcon(icon: ImageVector, description: String) {
+private fun GestureHintIcon(
+    @DrawableRes resId: Int,
+    description: String,
+    tint: Color = Color(0xFF78909C)
+) {
     Icon(
-        icon,
+        painter = painterResource(resId),
         contentDescription = description,
-        tint = Color(0xFF78909C),
-        modifier = Modifier.size(20.dp)
+        tint = tint,
+        modifier = Modifier.size(26.dp)
     )
 }
 
