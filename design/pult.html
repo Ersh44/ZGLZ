@@ -51,7 +51,7 @@
     --ctl-size:54px;--row-gap:19px;--frozen-gap:24px;--shutter-size:76px;
     --bottom-pad:16px;--gear-size:48px;--scale-width:41px;--scale-top:45%;
     --glass-top:.20;--glass-bottom:.05;--fill-alpha:.5;
-    --zoom-label-size:14px;--hint-size:11px;--accent:#4DD0E1;--label-color:#B0BEC5;
+    --zoom-label-size:14px;--accent:#4DD0E1;--label-color:#B0BEC5;
   }
   .screen{position:absolute;inset:0;background:#000;overflow:hidden}
   .scene{position:absolute;inset:0;background:
@@ -137,17 +137,20 @@
   .no-switch [data-action="camera"]{display:none}
   .frozen-controls .ctl{margin:0}
   .frozen-controls .ctl-row{margin-top:10px;gap:var(--frozen-gap)}
-  .hint-row{position:relative;width:100%;display:flex;align-items:center;justify-content:center;margin-top:10px}
-  .hint{font:var(--hint-size) var(--sans);color:#78909c;text-align:center;padding:0 52px;line-height:1.35}
+  .hint-row{position:relative;width:100%;display:flex;align-items:center;justify-content:flex-start;margin-top:10px}
+  .hint-icons{display:flex;align-items:center;gap:10px;color:#78909c}
+  .hint-icons svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
-  .menu{position:absolute;right:12px;bottom:calc(var(--bottom-pad) + var(--ctl-size) + var(--shutter-size) + 96px);
-    z-index:30;min-width:206px;padding:6px;border:1px solid #2b3834;border-radius:13px;background:#151d1b;
-    box-shadow:0 22px 46px rgba(0,0,0,.55);display:none}
-  .menu-open .menu{display:block}
-  .menu button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:8px;background:none;
-    color:#dbe6e0;font:13px var(--sans);cursor:pointer}
+  .menu{position:absolute;left:calc(var(--scale-width) + 12px);right:calc(var(--scale-width) + 12px);
+    bottom:calc(var(--bottom-pad) + var(--shutter-size)/2 - 12px);
+    z-index:30;padding:4px;border:1px solid #2b3834;border-radius:18px;background:rgba(21,29,27,.94);
+    box-shadow:0 22px 46px rgba(0,0,0,.55);display:none;align-items:center}
+  .menu-open .menu{display:flex}
+  .frozen-mode .menu{bottom:calc(var(--bottom-pad) + var(--gear-size)/2 - 22px)}
+  .menu button{flex:1;text-align:center;padding:12px 4px;border:0;border-radius:12px;background:none;
+    color:#dbe6e0;font:11px var(--sans);cursor:pointer;white-space:nowrap}
   .menu button:hover{background:#1e2825}
-  .menu button + button{margin-top:2px}
+  .menu button + button{margin-left:2px}
 
   .scrim{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:24px;
     background:rgba(0,0,0,.66);backdrop-filter:blur(2px)}
@@ -237,6 +240,8 @@
   <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/><path d="M7.5 7.5 12 12M16.5 7.5 12 12M7.5 16.5 12 12M16.5 16.5 12 12"/></symbol>
   <symbol id="i-rotl" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2.3 6"/><path d="M4 5v5h5"/></symbol>
   <symbol id="i-rotr" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2.3 6"/><path d="M20 5v5h-5"/></symbol>
+  <symbol id="i-zoomin" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/><path d="M10.5 7.5v6M7.5 10.5h6"/></symbol>
+  <symbol id="i-openwith" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></symbol>
   <symbol id="i-shutter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="3"/><path d="M12 3.2v3M20.5 8l-2.6 1.6M18.6 18l-2.4-1.9M5.4 18l2.4-1.9M3.5 8l2.6 1.6"/></symbol>
@@ -248,7 +253,7 @@
       <h1>Пульт ZGlz</h1>
       <p>Крутите ползунки — макет меняется сразу. Значения внизу можно скопировать и прислать строкой: их внесу в приложение.</p>
     </div>
-    <div class="build"><span class="dot"></span>0.1.10 · debug</div>
+    <div class="build"><span class="dot"></span>0.1.12 · debug</div>
   </header>
 
   <div class="workbench">
@@ -322,14 +327,18 @@
               <button class="ctl" id="saveBtn"><span class="circle"><svg><use href="#i-save"/></svg></span><span>сохранить</span></button>
             </div>
             <div class="hint-row">
-              <span class="hint">два пальца — масштаб и поворот · палец — сдвинуть</span>
+              <div class="hint-icons" aria-label="два пальца — масштаб и поворот, палец — сдвинуть">
+                <svg><use href="#i-zoomin"/></svg>
+                <svg><use href="#i-rotr"/></svg>
+                <svg><use href="#i-openwith"/></svg>
+              </div>
               <button class="gear" id="gearBtnFrozen" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
             </div>
           </div>
 
           <div class="menu" id="menu">
-            <button data-menu="passport">Паспорт камеры</button>
-            <button data-menu="update">Проверить обновление</button>
+            <button data-menu="passport">Паспорт</button>
+            <button data-menu="update">Обновление</button>
             <button data-menu="about">О программе</button>
           </div>
 
@@ -347,7 +356,7 @@
     </div>
 
     <div class="panel">
-      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.10</span></div>
+      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.12</span></div>
 
       <section class="group">
         <h3>Режим</h3>
@@ -391,7 +400,6 @@
       <section class="group">
         <h3>Текст и цвет</h3>
         <div class="field"><label for="zoomLabelSize">Индикатор зума</label><output></output><input id="zoomLabelSize" type="range" data-key="zoomLabelSize" min="10" max="20" step="1" data-suffix=" sp"></div>
-        <div class="field"><label for="hintSize">Подсказка</label><output></output><input id="hintSize" type="range" data-key="hintSize" min="9" max="14" step="1" data-suffix=" sp"></div>
         <div class="color-row"><span>Акцент</span><input type="color" data-key="accent" value="#4DD0E1"></div>
         <div class="color-row"><span>Подписи</span><input type="color" data-key="labelColor" value="#B0BEC5"></div>
       </section>
@@ -440,7 +448,7 @@
     inverted:false, contrast:1, torch:false,
     buttonSize:54, rowGap:19, frozenGap:24, shutterSize:76, bottomPad:16, gearSize:48,
     scaleWidth:41, scaleTop:45, glassTop:0.20, glassBottom:0.05, fillAlpha:0.5,
-    zoomLabelSize:14, hintSize:11, accent:"#4DD0E1", labelColor:"#B0BEC5",
+    zoomLabelSize:14, accent:"#4DD0E1", labelColor:"#B0BEC5",
     tickStep:1, strongHaptic:"Amplitude",
     showGear:true, showFlash:true, showCameraSwitch:false
   };
@@ -483,7 +491,6 @@
     phone.style.setProperty("--glass-bottom", state.glassBottom);
     phone.style.setProperty("--fill-alpha", state.fillAlpha);
     phone.style.setProperty("--zoom-label-size", state.zoomLabelSize + "px");
-    phone.style.setProperty("--hint-size", state.hintSize + "px");
     phone.style.setProperty("--accent", state.accent);
     phone.style.setProperty("--label-color", state.labelColor);
 
@@ -535,7 +542,7 @@
 
   function exportModel(){
     return {
-      version:"0.1.10",
+      version:"0.1.12",
       buttonSizeDp:state.buttonSize,
       rowSpacingDp:state.rowGap,
       frozenRowSpacingDp:state.frozenGap,
@@ -548,7 +555,6 @@
       scaleGlassBottomAlpha:Number(state.glassBottom.toFixed(2)),
       scaleFillAlpha:Number(state.fillAlpha.toFixed(2)),
       zoomLabelSizeSp:state.zoomLabelSize,
-      hintSizeSp:state.hintSize,
       accentColor:state.accent.toUpperCase(),
       labelColor:state.labelColor.toUpperCase(),
       zoomMin:ZMIN,
@@ -703,14 +709,23 @@
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
     if (pointers.size === 1 && gesture && gesture.panX !== undefined) {
-      state.frozenPanX = gesture.panX + (e.clientX - gesture.x);
-      state.frozenPanY = gesture.panY + (e.clientY - gesture.y);
+      if (state.frozenZoom <= 1.001) {
+        state.frozenPanX = 0;
+        state.frozenPanY = 0;
+      } else {
+        state.frozenPanX = gesture.panX + (e.clientX - gesture.x);
+        state.frozenPanY = gesture.panY + (e.clientY - gesture.y);
+      }
       render();
     } else if (pointers.size === 2 && gesture && gesture.dist !== undefined) {
       const pts = Array.from(pointers.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
       state.frozenZoom = clamp(gesture.zoom * (dist / Math.max(1, gesture.dist)), 1, 8);
+      if (state.frozenZoom <= 1.001) {
+        state.frozenPanX = 0;
+        state.frozenPanY = 0;
+      }
       state.rotation = norm(gesture.rotation + (angle - gesture.angle) * 180 / Math.PI);
       render();
     }
@@ -749,11 +764,11 @@
     },
     update:{
       title:"Проверка обновлений",
-      body:"<p>У вас последняя версия: 0.1.10.</p><p>В приложении проверка идёт по GitHub Releases. Здесь это демонстрация ответа.</p>"
+      body:"<p>У вас последняя версия: 0.1.12.</p><p>В приложении проверка идёт по GitHub Releases. Здесь это демонстрация ответа.</p>"
     },
     about:{
       title:"О программе",
-      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.10</strong></p><p>github.com/Ersh44/ZGLZ</p>"
+      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.12</strong></p><p><strong>Разработчик:</strong> eaa</p><p>github.com/Ersh44/ZGLZ</p>"
     }
   };
   function openModal(kind){
