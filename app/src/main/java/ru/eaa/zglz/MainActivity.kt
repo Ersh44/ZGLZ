@@ -734,7 +734,7 @@ private fun FrozenImage(
                                     abs(1f - zoomAccum) * max(viewSize.width, viewSize.height)
                                 if (panAccum.getDistance() > touchSlop ||
                                     zoomMotion > touchSlop ||
-                                    abs(rotationAccum) > 0.05f
+                                    abs(rotationAccum) > 1.5f
                                 ) {
                                     pastSlop = true
                                 }
@@ -742,10 +742,8 @@ private fun FrozenImage(
                             if (pastSlop) {
                                 scale = (startScale * zoomAccum).coerceIn(1f, 8f)
                                 offset = startOffset + panAccum
-                                lastRotation = normalizeDegrees(
-                                    startRotation +
-                                        Math.toDegrees(rotationAccum.toDouble()).toFloat()
-                                )
+                                // calculateRotation() уже в градусах — не переводим повторно.
+                                lastRotation = normalizeDegrees(startRotation + rotationAccum)
                                 currentOnRotationChange(lastRotation)
                                 event.changes.forEach {
                                     if (it.positionChanged()) it.consume()
