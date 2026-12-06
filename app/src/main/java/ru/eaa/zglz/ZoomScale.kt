@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.ln
 import kotlin.math.pow
 
-private val LabelInset = 24.dp
+// Заливка идёт между знаками «+» и «−», не заходя на них.
+private val LabelInset = 32.dp
+private val ScaleWidth = 41.dp
 
 @Composable
 internal fun ZoomScale(
@@ -56,7 +58,7 @@ internal fun ZoomScale(
 
     Box(
         modifier = modifier
-            .width(48.dp)
+            .width(ScaleWidth)
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(currentZoom, range)

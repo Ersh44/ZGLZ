@@ -2,6 +2,7 @@ package ru.eaa.zglz
 
 import android.Manifest
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -14,6 +15,9 @@ import android.net.Uri
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.MediaStore
 import android.view.WindowManager
 import android.widget.Toast
@@ -98,12 +102,10 @@ import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -123,8 +125,8 @@ import kotlin.math.ln
 import kotlin.math.max
 import org.json.JSONArray
 
-// Один лёгкий тик примерно на 2% хода зума; на упорах — усиленный отклик.
-private const val ZoomHapticStep = 0.02f
+// Один лёгкий тик примерно на 1% хода зума; на упорах — отклик вдвое сильнее.
+private const val ZoomHapticStep = 0.01f
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -146,7 +148,15 @@ fun LoupeScreen() {
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
     val ioExecutor = remember { Executors.newSingleThreadExecutor() }
-    val haptics = LocalHapticFeedback.current
+    val vibrator = remember {
+        if (Build.VERSION.SDK_INT >= 31) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+                ?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+    }
     // Прогресс зума, на котором последний раз давали отклик; -1 — ещё не было.
     val hapticProgress = remember { floatArrayOf(-1f) }
 
@@ -266,11 +276,10 @@ fun LoupeScreen() {
                     val atLimit = progress <= 0.001f || progress >= 0.999f
                     val wasAtLimit = previous <= 0.001f || previous >= 0.999f
                     when {
-                        // Дошли до min или max — отклик вдвое сильнее обычного тика.
-                        atLimit && !wasAtLimit ->
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        // Дошли до min или max — амплитуда вдвое сильнее обычного тика.
+                        atLimit && !wasAtLimit -> vibrateOnce(vibrator, 16, 80)
                         !atLimit && abs(progress - previous) >= ZoomHapticStep ->
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            vibrateOnce(vibrator, 8, 40)
                     }
                 }
                 hapticProgress[0] = progress
@@ -482,7 +491,7 @@ fun LoupeScreen() {
                 }
                 if (frozen == null) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(19.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (hasFlash) {
@@ -547,7 +556,7 @@ fun LoupeScreen() {
                     }
                 } else {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ControlButton(icon = Icons.AutoMirrored.Filled.RotateLeft, label = "влево") {
@@ -559,7 +568,7 @@ fun LoupeScreen() {
                     }
                     Spacer(Modifier.size(10.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ControlButton(icon = Icons.AutoMirrored.Filled.ArrowBack, label = "к камере") {
@@ -752,6 +761,21 @@ private fun FrozenImage(
                 .rotate(rotationDegrees)
         )
     }
+}
+
+private fun vibrateOnce(vibrator: Vibrator?, durationMs: Long, amplitude: Int) {
+    val device = vibrator ?: return
+    if (!device.hasVibrator()) return
+    val effect = if (device.hasAmplitudeControl()) {
+        VibrationEffect.createOneShot(durationMs, amplitude)
+    } else {
+        // Без управления амплитудой различаем тик и упор длительностью.
+        VibrationEffect.createOneShot(
+            if (amplitude >= 80) durationMs * 2 else durationMs,
+            VibrationEffect.DEFAULT_AMPLITUDE
+        )
+    }
+    runCatching { device.vibrate(effect) }
 }
 
 private fun normalizeDegrees(value: Float): Float = ((value % 360f) + 360f) % 360f

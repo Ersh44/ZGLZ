@@ -48,9 +48,9 @@
     position:relative;width:390px;height:844px;background:#000;border-radius:42px;
     box-shadow:0 34px 90px rgba(0,0,0,.62),0 0 0 1px #1d2623,0 0 0 10px #0c1110;
     overflow:hidden;isolation:isolate;
-    --ctl-size:54px;--row-gap:14px;--frozen-gap:22px;--shutter-size:76px;
-    --bottom-pad:16px;--gear-size:48px;--scale-width:48px;--scale-top:45%;
-    --glass-top:.20;--glass-bottom:.05;--fill-alpha:.38;
+    --ctl-size:54px;--row-gap:19px;--frozen-gap:24px;--shutter-size:76px;
+    --bottom-pad:16px;--gear-size:48px;--scale-width:41px;--scale-top:45%;
+    --scale-inset:32px;--glass-top:.20;--glass-bottom:.05;--fill-alpha:.5;
     --zoom-label-size:14px;--hint-size:11px;--accent:#4DD0E1;--label-color:#B0BEC5;
   }
   .screen{position:absolute;inset:0;background:#000;overflow:hidden}
@@ -106,7 +106,7 @@
   .scale-inner{position:absolute;inset:0;border-radius:999px;overflow:hidden;
     background:linear-gradient(180deg,rgba(255,255,255,var(--glass-top)),rgba(255,255,255,var(--glass-bottom)));
     border:1px solid rgba(255,255,255,.28)}
-  .scale-track{position:absolute;left:0;right:0;top:24px;bottom:24px;overflow:hidden;border-radius:999px}
+  .scale-track{position:absolute;left:0;right:0;top:var(--scale-inset);bottom:var(--scale-inset);overflow:hidden;border-radius:999px}
   .scale-fill{position:absolute;left:0;right:0;top:var(--level,100%);bottom:0;background:rgba(0,0,0,var(--fill-alpha));transition:top .06s linear}
   .scale-sign{position:absolute;left:50%;transform:translateX(-50%);z-index:2;font:500 18px var(--sans);color:rgba(255,255,255,.86)}
   .scale-sign.plus{top:1px}.scale-sign.minus{bottom:1px}
@@ -245,7 +245,7 @@
       <h1>Пульт ZGlz</h1>
       <p>Крутите ползунки — макет меняется сразу. Значения внизу можно скопировать и прислать строкой: их внесу в приложение.</p>
     </div>
-    <div class="build"><span class="dot"></span>0.1.8 · debug</div>
+    <div class="build"><span class="dot"></span>0.1.9 · debug</div>
   </header>
 
   <div class="workbench">
@@ -344,7 +344,7 @@
     </div>
 
     <div class="panel">
-      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.8</span></div>
+      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.9</span></div>
 
       <section class="group">
         <h3>Режим</h3>
@@ -380,6 +380,7 @@
         <h3>Шкалы зума</h3>
         <div class="field"><label for="scaleWidth">Ширина</label><output></output><input id="scaleWidth" type="range" data-key="scaleWidth" min="32" max="64" step="1" data-suffix=" dp"></div>
         <div class="field"><label for="scaleTop">Верх шкалы</label><output></output><input id="scaleTop" type="range" data-key="scaleTop" min="30" max="60" step="1" data-suffix="%"></div>
+        <div class="field"><label for="scaleInset">Отступ знаков</label><output></output><input id="scaleInset" type="range" data-key="scaleInset" min="24" max="44" step="1" data-suffix=" dp"></div>
         <div class="field"><label for="glassTop">Стекло сверху</label><output></output><input id="glassTop" type="range" data-key="glassTop" min="0" max="0.4" step="0.01" data-alpha="true"></div>
         <div class="field"><label for="glassBottom">Стекло снизу</label><output></output><input id="glassBottom" type="range" data-key="glassBottom" min="0" max="0.2" step="0.01" data-alpha="true"></div>
         <div class="field"><label for="fillAlpha">Заливка</label><output></output><input id="fillAlpha" type="range" data-key="fillAlpha" min="0.1" max="0.7" step="0.01" data-alpha="true"></div>
@@ -435,10 +436,10 @@
     mode:"live",
     zoom:1.0, frozenZoom:1.0, rotation:0, frozenPanX:0, frozenPanY:0,
     inverted:false, contrast:1, torch:false,
-    buttonSize:54, rowGap:14, frozenGap:22, shutterSize:76, bottomPad:16, gearSize:48,
-    scaleWidth:48, scaleTop:45, glassTop:0.20, glassBottom:0.05, fillAlpha:0.38,
+    buttonSize:54, rowGap:19, frozenGap:24, shutterSize:76, bottomPad:16, gearSize:48,
+    scaleWidth:41, scaleTop:45, scaleInset:32, glassTop:0.20, glassBottom:0.05, fillAlpha:0.5,
     zoomLabelSize:14, hintSize:11, accent:"#4DD0E1", labelColor:"#B0BEC5",
-    tickStep:2, strongHaptic:"LongPress",
+    tickStep:1, strongHaptic:"Amplitude",
     showGear:true, showFlash:true, showCameraSwitch:false
   };
   let state = Object.assign({}, defaults);
@@ -453,7 +454,7 @@
   const traceLabel = $("#traceLabel");
 
   const layoutPresets = {
-    current:{buttonSize:54,rowGap:14,frozenGap:22,shutterSize:76,bottomPad:16,gearSize:48},
+    current:{buttonSize:54,rowGap:19,frozenGap:24,shutterSize:76,bottomPad:16,gearSize:48},
     large:{buttonSize:64,rowGap:18,frozenGap:28,shutterSize:88,bottomPad:20,gearSize:54},
     compact:{buttonSize:46,rowGap:10,frozenGap:16,shutterSize:66,bottomPad:10,gearSize:42}
   };
@@ -476,6 +477,7 @@
     phone.style.setProperty("--gear-size", state.gearSize + "px");
     phone.style.setProperty("--scale-width", state.scaleWidth + "px");
     phone.style.setProperty("--scale-top", state.scaleTop + "%");
+    phone.style.setProperty("--scale-inset", state.scaleInset + "px");
     phone.style.setProperty("--glass-top", state.glassTop);
     phone.style.setProperty("--glass-bottom", state.glassBottom);
     phone.style.setProperty("--fill-alpha", state.fillAlpha);
@@ -532,7 +534,7 @@
 
   function exportModel(){
     return {
-      version:"0.1.8",
+      version:"0.1.9",
       buttonSizeDp:state.buttonSize,
       rowSpacingDp:state.rowGap,
       frozenRowSpacingDp:state.frozenGap,
@@ -541,6 +543,7 @@
       gearSizeDp:state.gearSize,
       scaleWidthDp:state.scaleWidth,
       scaleTopPercent:state.scaleTop,
+      scaleSignInsetDp:state.scaleInset,
       scaleGlassTopAlpha:Number(state.glassTop.toFixed(2)),
       scaleGlassBottomAlpha:Number(state.glassBottom.toFixed(2)),
       scaleFillAlpha:Number(state.fillAlpha.toFixed(2)),
@@ -675,7 +678,7 @@
       traceLabel.textContent = "шаг " + state.tickStep + "% · упор " + state.strongHaptic;
     }, 260);
   }
-  traceLabel.textContent = "шаг 2% · упор LongPress";
+  traceLabel.textContent = "шаг " + state.tickStep + "% · упор " + state.strongHaptic;
 
   // frozen gestures
   const frozenLayer = $("#frozenLayer");
@@ -746,11 +749,11 @@
     },
     update:{
       title:"Проверка обновлений",
-      body:"<p>У вас последняя версия: 0.1.8.</p><p>В приложении проверка идёт по GitHub Releases. Здесь это демонстрация ответа.</p>"
+      body:"<p>У вас последняя версия: 0.1.9.</p><p>В приложении проверка идёт по GitHub Releases. Здесь это демонстрация ответа.</p>"
     },
     about:{
       title:"О программе",
-      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.8</strong></p><p>github.com/Ersh44/ZGLZ</p>"
+      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.9</strong></p><p>github.com/Ersh44/ZGLZ</p>"
     }
   };
   function openModal(kind){
