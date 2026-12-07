@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.RenderEffect
@@ -37,10 +38,8 @@ import androidx.camera.core.Preview
 import androidx.camera.core.ZoomState
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -62,9 +61,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -97,21 +94,24 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -127,10 +127,19 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 // Один лёгкий тик примерно на 1% хода зума; на упорах — отклик вдвое сильнее.
 private const val ZoomHapticStep = 0.01f
+
+private data class FrozenFrame(val bitmap: Bitmap, val orientation: Int)
+private data class RegionOverlay(val image: ImageBitmap, val rect: Rect)
+private val RegionOrientations = setOf(EXIF_NORMAL, EXIF_ROTATE_90, EXIF_ROTATE_180, EXIF_ROTATE_270)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -217,6 +226,7 @@ fun LoupeScreen() {
     var frozenFile by remember { mutableStateOf<File?>(null) }
     var rotationDegrees by remember { mutableStateOf(0f) }
     var frozenScale by remember { mutableStateOf(1f) }
+    var frozenOrientation by remember { mutableStateOf(ExifInterface.ORIENTATION_NORMAL) }
 
     DisposableEffect(Unit) {
         onDispose { frozenFile?.delete() }
@@ -331,10 +341,11 @@ fun LoupeScreen() {
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
         capture.takePicture(options, ioExecutor, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                val bitmap = decodeSampled(file)
+                val frame = decodeSampled(file)
                 mainExecutor.execute {
-                    if (bitmap != null) {
-                        frozen = bitmap
+                    if (frame != null) {
+                        frozen = frame.bitmap
+                        frozenOrientation = frame.orientation
                         frozenFile = file
                         rotationDegrees = 0f
                         frozenScale = 1f
@@ -463,6 +474,8 @@ fun LoupeScreen() {
         } else {
             FrozenImage(
                 bitmap = frozen!!,
+                sourceFile = frozenFile,
+                orientation = frozenOrientation,
                 inverted = inverted,
                 contrast = contrast,
                 rotationDegrees = rotationDegrees,
@@ -634,44 +647,42 @@ fun LoupeScreen() {
                     }
                 }
             }
-            if (showSettings) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .pointerInput(Unit) {
-                            detectTapGestures { showSettings = false }
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = 48.dp)
-                            .padding(bottom = if (frozen == null) 42.dp else 18.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xE6151D1B))
-                            .border(1.dp, Color(0xFF2B3834), RoundedCornerShape(18.dp))
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SettingsMenuItem("Паспорт", Modifier.weight(1f)) {
+        }
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("Настройки") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
                             showSettings = false
                             showReport = true
-                        }
-                        MenuDivider()
-                        SettingsMenuItem("Обновление", Modifier.weight(1f)) {
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Паспорт камеры") }
+                    TextButton(
+                        onClick = {
                             showSettings = false
                             checkForUpdates()
-                        }
-                        MenuDivider()
-                        SettingsMenuItem("О программе", Modifier.weight(1f)) {
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Проверить обновление") }
+                    TextButton(
+                        onClick = {
                             showSettings = false
                             showAbout = true
-                        }
-                    }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("О программе") }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettings = false }) { Text("Закрыть") }
             }
-        }
+        )
     }
 
     if (showReport) {
@@ -737,6 +748,8 @@ fun LoupeScreen() {
 @Composable
 private fun FrozenImage(
     bitmap: Bitmap,
+    sourceFile: File?,
+    orientation: Int,
     inverted: Boolean,
     contrast: Float,
     rotationDegrees: Float,
@@ -746,9 +759,18 @@ private fun FrozenImage(
 ) {
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var overlay by remember { mutableStateOf<RegionOverlay?>(null) }
     val currentRotation by rememberUpdatedState(rotationDegrees)
     val currentOnRotationChange by rememberUpdatedState(onRotationChange)
     val currentOnScaleChange by rememberUpdatedState(onScaleChange)
+    val baseImage = remember(bitmap) { bitmap.asImageBitmap() }
+    val colorFilter = remember(inverted, contrast) {
+        if (inverted || contrast != 1f) {
+            ColorFilter.colorMatrix(ComposeColorMatrix(colorMatrixValues(inverted, contrast)))
+        } else {
+            null
+        }
+    }
     BoxWithConstraints(modifier) {
         val normalized = normalizeDegrees(rotationDegrees)
         // Для поворотов около 90°/270° кадр меряется с переставленными сторонами,
@@ -757,15 +779,56 @@ private fun FrozenImage(
             (normalized >= 225f && normalized < 315f)
         val frameWidth = if (turned) maxHeight else maxWidth
         val frameHeight = if (turned) maxWidth else maxHeight
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            colorFilter = if (inverted || contrast != 1f) {
-                ColorFilter.colorMatrix(ComposeColorMatrix(colorMatrixValues(inverted, contrast)))
-            } else {
-                null
-            },
+
+        val imageWidth = bitmap.width
+        val imageHeight = bitmap.height
+        val density = LocalDensity.current
+        val frameWidthPx = with(density) { frameWidth.toPx() }
+        val frameHeightPx = with(density) { frameHeight.toPx() }
+        val screenWidthPx = constraints.maxWidth.toFloat()
+        val screenHeightPx = constraints.maxHeight.toFloat()
+
+        LaunchedEffect(
+            scale,
+            offset,
+            rotationDegrees,
+            frameWidthPx,
+            frameHeightPx,
+            imageWidth,
+            imageHeight,
+            sourceFile,
+            orientation
+        ) {
+            if (scale < 2f || sourceFile == null || orientation !in RegionOrientations) {
+                if (scale < 1.5f) overlay = null
+                return@LaunchedEffect
+            }
+            delay(140)
+            val rect = visibleImageRect(
+                screenWidth = screenWidthPx,
+                screenHeight = screenHeightPx,
+                frameWidth = frameWidthPx,
+                frameHeight = frameHeightPx,
+                imageWidth = imageWidth,
+                imageHeight = imageHeight,
+                scale = scale,
+                offset = offset,
+                rotationDegrees = rotationDegrees
+            )
+            if (rect.width < 2f || rect.height < 2f) return@LaunchedEffect
+            if (rect.width * rect.height > imageWidth * imageHeight * 0.55f) {
+                overlay = null
+                return@LaunchedEffect
+            }
+            val decoded = withContext(Dispatchers.IO) {
+                decodeRegion(sourceFile, orientation, rect, imageWidth, imageHeight)
+            }
+            if (decoded != null) {
+                overlay = RegionOverlay(decoded.asImageBitmap(), rect)
+            }
+        }
+
+        Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .size(width = frameWidth, height = frameHeight)
@@ -828,7 +891,38 @@ private fun FrozenImage(
                     }
                 }
                 .rotate(rotationDegrees)
-        )
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val fit = min(size.width / imageWidth, size.height / imageHeight)
+                val drawWidth = imageWidth * fit
+                val drawHeight = imageHeight * fit
+                val left = (size.width - drawWidth) / 2f
+                val top = (size.height - drawHeight) / 2f
+                drawImage(
+                    image = baseImage,
+                    dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                    dstSize = IntSize(
+                        drawWidth.roundToInt().coerceAtLeast(1),
+                        drawHeight.roundToInt().coerceAtLeast(1)
+                    ),
+                    colorFilter = colorFilter
+                )
+                overlay?.let { region ->
+                    drawImage(
+                        image = region.image,
+                        dstOffset = IntOffset(
+                            (left + region.rect.left * fit).roundToInt(),
+                            (top + region.rect.top * fit).roundToInt()
+                        ),
+                        dstSize = IntSize(
+                            (region.rect.width * fit).roundToInt().coerceAtLeast(1),
+                            (region.rect.height * fit).roundToInt().coerceAtLeast(1)
+                        ),
+                        colorFilter = colorFilter
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -906,24 +1000,6 @@ private fun SettingsButton(modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SettingsMenuItem(label: String, modifier: Modifier, onClick: () -> Unit) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(label, color = Color(0xFFE8EFEA), fontSize = 11.sp)
-    }
-}
-
-@Composable
-private fun MenuDivider() {
-    Box(Modifier.width(1.dp).height(18.dp).background(Color(0xFF2B3834)))
-}
-
-@Composable
 private fun GestureHintIcon(
     @DrawableRes resId: Int,
     description: String,
@@ -997,7 +1073,7 @@ private fun selectorFor(info: CameraInfo): CameraSelector {
         .build()
 }
 
-private fun decodeSampled(file: File, maxSide: Int = 3200): Bitmap? {
+private fun decodeSampled(file: File, maxSide: Int = 3200): FrozenFrame? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -1014,7 +1090,44 @@ private fun decodeSampled(file: File, maxSide: Int = 3200): Bitmap? {
             ExifInterface.ORIENTATION_NORMAL
         )
     }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-    return applyExifOrientation(decoded, orientation)
+    return FrozenFrame(applyExifOrientation(decoded, orientation), orientation)
+}
+
+@Suppress("DEPRECATION")
+private fun decodeRegion(
+    file: File,
+    orientation: Int,
+    displayRect: Rect,
+    displayWidth: Int,
+    displayHeight: Int
+): Bitmap? {
+    if (orientation !in RegionOrientations) return null
+    val decoder = runCatching {
+        BitmapRegionDecoder.newInstance(file.absolutePath, false)
+    }.getOrNull() ?: return null
+    return try {
+        val raw = displayToRawRect(
+            display = displayRect,
+            orientation = orientation,
+            rawWidth = decoder.width,
+            rawHeight = decoder.height,
+            displayWidth = displayWidth,
+            displayHeight = displayHeight
+        ) ?: return null
+        var sample = 1
+        while (maxOf(raw.width, raw.height) / sample > 2048) sample *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val androidRect = android.graphics.Rect(raw.left, raw.top, raw.right, raw.bottom)
+        val region = decoder.decodeRegion(androidRect, options) ?: return null
+        applyExifOrientation(region, orientation)
+    } catch (_: Throwable) {
+        null
+    } finally {
+        decoder.recycle()
+    }
 }
 
 private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap = when (orientation) {
