@@ -1,6 +1,7 @@
 package ru.eaa.zglz
 
 import android.Manifest
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.MediaStore
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -38,6 +40,8 @@ import androidx.camera.core.Preview
 import androidx.camera.core.ZoomState
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -75,6 +79,7 @@ import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -102,6 +107,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -116,6 +122,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
@@ -142,6 +149,19 @@ private data class RegionOverlay(val image: ImageBitmap, val rect: Rect)
 private val RegionOrientations = setOf(EXIF_NORMAL, EXIF_ROTATE_90, EXIF_ROTATE_180, EXIF_ROTATE_270)
 
 class MainActivity : ComponentActivity() {
+    internal var volumeShutter: (() -> Unit)? = null
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            val shutter = volumeShutter
+            if (shutter != null) {
+                shutter()
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -172,6 +192,17 @@ fun LoupeScreen() {
     }
     // Прогресс зума, на котором последний раз давали отклик; -1 — ещё не было.
     val hapticProgress = remember { floatArrayOf(-1f) }
+    val updatePrefs = remember { context.getSharedPreferences("zglz_update", Context.MODE_PRIVATE) }
+    var focusPoint by remember { mutableStateOf<Offset?>(null) }
+    var focusTick by remember { mutableStateOf(0) }
+    val focusAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(focusTick) {
+        if (focusTick > 0) {
+            focusAlpha.snapTo(1f)
+            focusAlpha.animateTo(0f, tween(900))
+        }
+    }
 
     DisposableEffect(ioExecutor) {
         onDispose { ioExecutor.shutdown() }
@@ -227,6 +258,7 @@ fun LoupeScreen() {
     var rotationDegrees by remember { mutableStateOf(0f) }
     var frozenScale by remember { mutableStateOf(1f) }
     var frozenOrientation by remember { mutableStateOf(ExifInterface.ORIENTATION_NORMAL) }
+    var frozenResetSignal by remember { mutableStateOf(0) }
 
     DisposableEffect(Unit) {
         onDispose { frozenFile?.delete() }
@@ -407,32 +439,74 @@ fun LoupeScreen() {
         }.onFailure { toast("Не удалось открыть ссылку") }
     }
 
-    fun checkForUpdates() {
+    fun shareFrozen() {
+        val file = frozenFile ?: return
+        val uri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }.getOrNull()
+        if (uri == null) {
+            toast("Не удалось поделиться")
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(context.contentResolver, "ZGlz", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(send, "Поделиться кадром"))
+        }.onFailure { toast("Не удалось поделиться") }
+    }
+
+    fun checkForUpdates(silent: Boolean = false) {
         if (checkingUpdate) {
-            toast("Проверка уже идёт")
+            if (!silent) toast("Проверка уже идёт")
             return
         }
         checkingUpdate = true
-        toast("Проверяю обновления…")
+        if (!silent) toast("Проверяю обновления…")
         ioExecutor.execute {
             val result = runCatching { fetchLatestRelease() }
             mainExecutor.execute {
                 checkingUpdate = false
                 result.onSuccess { (tag, url) ->
                     val latest = tag.removePrefix("v").trim()
+                    updatePrefs.edit().putLong("last_check", System.currentTimeMillis()).apply()
                     updateUrl = url
-                    updateMessage = if (isNewer(latest, versionName)) {
-                        "Доступна версия $latest. У вас $versionName."
-                    } else {
-                        "У вас последняя версия: $versionName."
+                    if (isNewer(latest, versionName)) {
+                        if (silent) {
+                            toast("Доступна версия $latest")
+                        } else {
+                            updateMessage = "Доступна версия $latest. У вас $versionName."
+                        }
+                    } else if (!silent) {
+                        updateMessage = "У вас последняя версия: $versionName."
                     }
                 }.onFailure { error ->
                     updateUrl = null
-                    updateMessage =
-                        "Не удалось проверить обновления: ${error.message ?: "нет связи"}"
+                    if (!silent) {
+                        updateMessage =
+                            "Не удалось проверить обновления: ${error.message ?: "нет связи"}"
+                    }
                 }
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        val last = updatePrefs.getLong("last_check", 0L)
+        if (System.currentTimeMillis() - last > 24 * 60 * 60 * 1000L) {
+            checkForUpdates(silent = true)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        val activity = context as? MainActivity
+        activity?.volumeShutter = {
+            if (frozen == null && !showSettings) freezeFrame()
+        }
+        onDispose { activity?.volumeShutter = null }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -450,7 +524,11 @@ fun LoupeScreen() {
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
-                        detectTapGestures { offset -> focusAt(offset) }
+                        detectTapGestures { offset ->
+                            focusAt(offset)
+                            focusPoint = offset
+                            focusTick++
+                        }
                     }
                     .pointerInput(Unit) {
                         detectTransformGestures { _, _, gestureZoom, _ ->
@@ -481,8 +559,32 @@ fun LoupeScreen() {
                 rotationDegrees = rotationDegrees,
                 onRotationChange = { rotationDegrees = it },
                 onScaleChange = { frozenScale = it },
+                resetSignal = frozenResetSignal,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+
+        if (frozen == null) {
+            val point = focusPoint
+            if (point != null) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val alpha = focusAlpha.value
+                    if (alpha > 0f) {
+                        drawCircle(
+                            color = Color.White.copy(alpha = alpha),
+                            radius = 26.dp.toPx(),
+                            center = point,
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                        drawCircle(
+                            color = Color(0xFF4DD0E1).copy(alpha = alpha),
+                            radius = 34.dp.toPx(),
+                            center = point,
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
+                }
+            }
         }
 
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -495,7 +597,20 @@ fun LoupeScreen() {
                     val angle = Math.round(normalizeDegrees(rotationDegrees))
                     if (angle % 90 == 0) "кадр" else "кадр · $angle°"
                 },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .pointerInput(frozen) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (frozen == null) {
+                                    setZoom(1f)
+                                } else {
+                                    frozenScale = 1f
+                                    frozenResetSignal++
+                                }
+                            }
+                        )
+                    },
                 color = Color(0xFFB0BEC5),
                 fontSize = 14.sp
             )
@@ -599,6 +714,9 @@ fun LoupeScreen() {
                         }
                         ControlButton(icon = Icons.AutoMirrored.Filled.RotateRight, label = "вправо") {
                             rotationDegrees = normalizeDegrees(rotationDegrees + 90f)
+                        }
+                        ControlButton(icon = Icons.Filled.Share, label = "поделиться") {
+                            shareFrozen()
                         }
                     }
                     Spacer(Modifier.size(10.dp))
@@ -753,6 +871,7 @@ private fun FrozenImage(
     rotationDegrees: Float,
     onRotationChange: (Float) -> Unit,
     onScaleChange: (Float) -> Unit,
+    resetSignal: Int,
     modifier: Modifier = Modifier
 ) {
     var scale by remember { mutableStateOf(1f) }
@@ -762,6 +881,14 @@ private fun FrozenImage(
     val currentOnRotationChange by rememberUpdatedState(onRotationChange)
     val currentOnScaleChange by rememberUpdatedState(onScaleChange)
     val baseImage = remember(bitmap) { bitmap.asImageBitmap() }
+
+    LaunchedEffect(resetSignal) {
+        if (resetSignal > 0) {
+            scale = 1f
+            offset = Offset.Zero
+            currentOnScaleChange(1f)
+        }
+    }
     val colorFilter = remember(inverted, contrast) {
         if (inverted || contrast != 1f) {
             ColorFilter.colorMatrix(ComposeColorMatrix(colorMatrixValues(inverted, contrast)))

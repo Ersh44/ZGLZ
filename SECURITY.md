@@ -31,6 +31,7 @@
 - `androidx.startup.InitializationProvider` — не exported.
 - `androidx.profileinstaller.ProfileInstallReceiver` — exported, но защищён `DUMP` (только shell/система).
 - `androidx.compose.ui.tooling.PreviewActivity` — exported, появляется только в debug-сборке из `debugImplementation(compose.ui.tooling)`. В release-сборке его не будет.
+- `androidx.core.content.FileProvider` — не exported, отдаёт только кэш-файл кадра по временному разрешению для «Поделиться».
 
 ## Найдено и исправлено в 0.1.14
 
