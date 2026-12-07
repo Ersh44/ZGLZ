@@ -712,7 +712,7 @@ fun LoupeScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("ZGlz — карманная лупа для мелкого текста, этикеток и деталей.")
                     Text("Версия $versionName", fontSize = 14.sp)
-                    Text("Разработчик: eaa", fontSize = 14.sp)
+                    Text("Связь: ersh44@gmail.com", fontSize = 14.sp)
                     Text("github.com/Ersh44/ZGLZ", color = Color(0xFF4DD0E1), fontSize = 14.sp)
                 }
             },
