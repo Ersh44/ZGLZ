@@ -620,6 +620,25 @@ fun LoupeScreen() {
                     onClick = { showSettings = !showSettings }
                 )
             }
+            if (frozen != null) {
+                Row(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 11.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GestureHintIcon(R.drawable.gesture_zoom, "масштаб")
+                    GestureHintIcon(R.drawable.gesture_rotate, "поворот")
+                    GestureHintIcon(
+                        R.drawable.gesture_pan,
+                        "сдвинуть",
+                        tint = if (frozenScale > 1.001f) {
+                            Color.White
+                        } else {
+                            Color(0xFF37474F)
+                        }
+                    )
+                }
+            }
 
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxSize().padding(bottom = 16.dp),
@@ -740,26 +759,6 @@ fun LoupeScreen() {
                             }
                         }
                         ControlButton(icon = Icons.Filled.Save, label = "сохранить") { saveFrozen() }
-                    }
-                    Spacer(Modifier.size(10.dp))
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        Row(
-                            modifier = Modifier.align(Alignment.Center),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            GestureHintIcon(R.drawable.gesture_zoom, "масштаб")
-                            GestureHintIcon(R.drawable.gesture_rotate, "поворот")
-                            GestureHintIcon(
-                                R.drawable.gesture_pan,
-                                "сдвинуть",
-                                tint = if (frozenScale > 1.001f) {
-                                    Color.White
-                                } else {
-                                    Color(0xFF37474F)
-                                }
-                            )
-                        }
                     }
                 }
             }

@@ -138,7 +138,8 @@
   .no-switch [data-action="camera"]{display:none}
   .frozen-controls .ctl{margin:0}
   .frozen-controls .ctl-row{margin-top:10px;gap:var(--frozen-gap)}
-  .hint-row{position:relative;width:100%;display:flex;align-items:center;justify-content:center;margin-top:10px}
+  .top-hints{position:absolute;top:11px;left:50%;transform:translateX(-50%);z-index:12;display:none}
+  .frozen-mode .top-hints{display:flex}
   .hint-icons{display:flex;align-items:center;gap:12px}
   .hint-icon{width:42px;height:42px;display:inline-block;background-color:#fff;
     -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
@@ -252,7 +253,7 @@
       <h1>Пульт ZGlz</h1>
       <p>Крутите ползунки — макет меняется сразу. Значения внизу можно скопировать и прислать строкой: их внесу в приложение.</p>
     </div>
-    <div class="build"><span class="dot"></span>0.1.20 · debug</div>
+    <div class="build"><span class="dot"></span>0.1.21 · debug</div>
   </header>
 
   <div class="workbench">
@@ -287,6 +288,11 @@
 
           <div class="topline"><span class="zoom-label" id="zoomLabel">1.0×</span></div>
           <button class="gear top-gear" id="gearBtn" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
+          <div class="hint-icons top-hints" aria-label="два пальца — масштаб и поворот, палец — сдвинуть">
+            <span class="hint-icon zoom"></span>
+            <span class="hint-icon rotate"></span>
+            <span class="hint-icon pan" id="panHint"></span>
+          </div>
 
           <div class="scale-zone" id="scaleZone">
             <div class="scale left" data-scale>
@@ -326,13 +332,6 @@
               <button class="ctl" data-action="contrast"><span class="circle"><svg><use href="#i-contrast"/></svg></span><span>контраст</span></button>
               <button class="ctl" id="saveBtn"><span class="circle"><svg><use href="#i-save"/></svg></span><span>сохранить</span></button>
             </div>
-            <div class="hint-row">
-              <div class="hint-icons" aria-label="два пальца — масштаб и поворот, палец — сдвинуть">
-                <span class="hint-icon zoom"></span>
-                <span class="hint-icon rotate"></span>
-                <span class="hint-icon pan" id="panHint"></span>
-              </div>
-            </div>
           </div>
 
 
@@ -350,7 +349,7 @@
     </div>
 
     <div class="panel">
-      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.20</span></div>
+      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.21</span></div>
 
       <section class="group">
         <h3>Режим</h3>
@@ -538,7 +537,7 @@
 
   function exportModel(){
     return {
-      version:"0.1.20",
+      version:"0.1.21",
       buttonSizeDp:state.buttonSize,
       rowSpacingDp:state.rowGap,
       frozenRowSpacingDp:state.frozenGap,
@@ -766,11 +765,11 @@
     },
     update:{
       title:"Проверка обновлений",
-      body:"<p>У вас последняя версия: 0.1.20.</p><p>Автопроверка — не чаще раза в сутки, ручная — по кнопке. Здесь демонстрация ответа.</p>"
+      body:"<p>У вас последняя версия: 0.1.21.</p><p>Автопроверка — не чаще раза в сутки, ручная — по кнопке. Здесь демонстрация ответа.</p>"
     },
     about:{
       title:"О программе",
-      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.20</strong></p><p><strong>Связь:</strong> ersh44@gmail.com</p><p>github.com/Ersh44/ZGLZ</p>"
+      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.21</strong></p><p><strong>Связь:</strong> ersh44@gmail.com</p><p>github.com/Ersh44/ZGLZ</p>"
     }
   };
   function openModal(kind){
