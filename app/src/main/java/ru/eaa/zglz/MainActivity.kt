@@ -499,6 +499,12 @@ fun LoupeScreen() {
                 color = Color(0xFFB0BEC5),
                 fontSize = 14.sp
             )
+            Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                SettingsButton(
+                    modifier = Modifier,
+                    onClick = { showSettings = !showSettings }
+                )
+            }
 
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxSize().padding(bottom = 16.dp),
@@ -582,10 +588,6 @@ fun LoupeScreen() {
                             Spacer(Modifier.size(8.dp))
                             Text("заморозить", color = Color(0xFFB0BEC5), fontSize = 11.sp)
                         }
-                        SettingsButton(
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                            onClick = { showSettings = !showSettings }
-                        )
                     }
                 } else {
                     Row(
@@ -640,10 +642,6 @@ fun LoupeScreen() {
                                 }
                             )
                         }
-                        SettingsButton(
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                            onClick = { showSettings = !showSettings }
-                        )
                     }
                 }
             }

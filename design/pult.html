@@ -132,6 +132,7 @@
   .gear{position:absolute;right:0;width:var(--gear-size);height:var(--gear-size);border-radius:50%;border:0;
     background:rgba(0,0,0,.42);color:#fff;display:grid;place-items:center;cursor:pointer}
   .gear svg{width:calc(var(--gear-size) * .48);height:calc(var(--gear-size) * .48);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .top-gear{top:12px;right:12px;z-index:12}
   .no-gear .gear{display:none}
   .no-flash [data-action="flash"]{display:none}
   .no-switch [data-action="camera"]{display:none}
@@ -250,7 +251,7 @@
       <h1>Пульт ZGlz</h1>
       <p>Крутите ползунки — макет меняется сразу. Значения внизу можно скопировать и прислать строкой: их внесу в приложение.</p>
     </div>
-    <div class="build"><span class="dot"></span>0.1.17 · debug</div>
+    <div class="build"><span class="dot"></span>0.1.18 · debug</div>
   </header>
 
   <div class="workbench">
@@ -284,6 +285,7 @@
           </div>
 
           <div class="topline"><span class="zoom-label" id="zoomLabel">1.0×</span></div>
+          <button class="gear top-gear" id="gearBtn" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
 
           <div class="scale-zone" id="scaleZone">
             <div class="scale left" data-scale>
@@ -308,7 +310,6 @@
                 <button class="shutter" id="freezeBtn" aria-label="Заморозить кадр"><svg><use href="#i-shutter"/></svg></button>
                 <span class="caption">заморозить</span>
               </div>
-              <button class="gear" id="gearBtn" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
             </div>
           </div>
 
@@ -329,7 +330,6 @@
                 <span class="hint-icon rotate"></span>
                 <span class="hint-icon pan" id="panHint"></span>
               </div>
-              <button class="gear" id="gearBtnFrozen" aria-label="Настройки"><svg><use href="#i-gear"/></svg></button>
             </div>
           </div>
 
@@ -348,7 +348,7 @@
     </div>
 
     <div class="panel">
-      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.17</span></div>
+      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.18</span></div>
 
       <section class="group">
         <h3>Режим</h3>
@@ -536,7 +536,7 @@
 
   function exportModel(){
     return {
-      version:"0.1.17",
+      version:"0.1.18",
       buttonSizeDp:state.buttonSize,
       rowSpacingDp:state.rowGap,
       frozenRowSpacingDp:state.frozenGap,
@@ -741,7 +741,6 @@
 
   // gear + modals
   $("#gearBtn").addEventListener("click", e => { e.stopPropagation(); openModal("settings"); });
-  $("#gearBtnFrozen").addEventListener("click", e => { e.stopPropagation(); openModal("settings"); });
 
   const modalContent = {
     settings:{
@@ -754,11 +753,11 @@
     },
     update:{
       title:"Проверка обновлений",
-      body:"<p>У вас последняя версия: 0.1.17.</p><p>В приложении проверка идёт по GitHub Releases. Здесь это демонстрация ответа.</p>"
+      body:"<p>У вас последняя версия: 0.1.18.</p><p>В приложении проверка идёт по GitHub Releases. Здесь это демонстрация ответа.</p>"
     },
     about:{
       title:"О программе",
-      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.17</strong></p><p><strong>Связь:</strong> ersh44@gmail.com</p><p>github.com/Ersh44/ZGLZ</p>"
+      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.18</strong></p><p><strong>Связь:</strong> ersh44@gmail.com</p><p>github.com/Ersh44/ZGLZ</p>"
     }
   };
   function openModal(kind){
