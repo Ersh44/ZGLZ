@@ -138,9 +138,9 @@
   .no-switch [data-action="camera"]{display:none}
   .frozen-controls .ctl{margin:0}
   .frozen-controls .ctl-row{margin-top:10px;gap:var(--frozen-gap)}
-  .hint-row{position:relative;width:100%;display:flex;align-items:center;justify-content:flex-start;margin-top:10px}
+  .hint-row{position:relative;width:100%;display:flex;align-items:center;justify-content:center;margin-top:10px}
   .hint-icons{display:flex;align-items:center;gap:12px}
-  .hint-icon{width:52px;height:52px;display:inline-block;background-color:#fff;
+  .hint-icon{width:42px;height:42px;display:inline-block;background-color:#fff;
     -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
     -webkit-mask-position:center;mask-position:center;
     -webkit-mask-size:contain;mask-size:contain}
@@ -252,7 +252,7 @@
       <h1>Пульт ZGlz</h1>
       <p>Крутите ползунки — макет меняется сразу. Значения внизу можно скопировать и прислать строкой: их внесу в приложение.</p>
     </div>
-    <div class="build"><span class="dot"></span>0.1.19 · debug</div>
+    <div class="build"><span class="dot"></span>0.1.20 · debug</div>
   </header>
 
   <div class="workbench">
@@ -350,7 +350,7 @@
     </div>
 
     <div class="panel">
-      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.19</span></div>
+      <div class="panel-top"><h2>Настройки экрана</h2><span id="buildStamp">0.1.20</span></div>
 
       <section class="group">
         <h3>Режим</h3>
@@ -538,7 +538,7 @@
 
   function exportModel(){
     return {
-      version:"0.1.19",
+      version:"0.1.20",
       buttonSizeDp:state.buttonSize,
       rowSpacingDp:state.rowGap,
       frozenRowSpacingDp:state.frozenGap,
@@ -766,11 +766,11 @@
     },
     update:{
       title:"Проверка обновлений",
-      body:"<p>У вас последняя версия: 0.1.19.</p><p>Автопроверка — не чаще раза в сутки, ручная — по кнопке. Здесь демонстрация ответа.</p>"
+      body:"<p>У вас последняя версия: 0.1.20.</p><p>Автопроверка — не чаще раза в сутки, ручная — по кнопке. Здесь демонстрация ответа.</p>"
     },
     about:{
       title:"О программе",
-      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.19</strong></p><p><strong>Связь:</strong> ersh44@gmail.com</p><p>github.com/Ersh44/ZGLZ</p>"
+      body:"<p>ZGlz — карманная лупа для мелкого текста, этикеток и деталей.</p><p><strong>Версия 0.1.20</strong></p><p><strong>Связь:</strong> ersh44@gmail.com</p><p>github.com/Ersh44/ZGLZ</p>"
     }
   };
   function openModal(kind){

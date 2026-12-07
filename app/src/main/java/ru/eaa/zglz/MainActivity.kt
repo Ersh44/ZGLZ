@@ -744,7 +744,7 @@ fun LoupeScreen() {
                     Spacer(Modifier.size(10.dp))
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         Row(
-                            modifier = Modifier.align(Alignment.CenterStart),
+                            modifier = Modifier.align(Alignment.Center),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1134,7 +1134,7 @@ private fun GestureHintIcon(
         painter = painterResource(resId),
         contentDescription = description,
         tint = tint,
-        modifier = Modifier.size(52.dp)
+        modifier = Modifier.size(42.dp)
     )
 }
 
